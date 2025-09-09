@@ -1,0 +1,75 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: aws-hackathon-backend:latest
+    container_name: aws-hackathon-backend-prod
+    ports:
+      - "5001:5001"
+    volumes:
+      - .:/app
+      - ./logs:/app/logs  # Mount logs directory
+      - ./uploads:/app/uploads  # Mount uploads directory
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FLASK_ENV=production
+      - AWS_REGION=${AWS_REGION:-ap-southeast-2}
+      # For production, rely on IAM roles instead of access keys
+      # Only set these if not using IAM roles
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:-}
+    env_file:
+      - .env.production
+    
+    networks:
+      app_net:
+        aliases:
+          - backend
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/api/v1/test-s3"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  redis:
+    image: redis:7-alpine
+    container_name: dataset-redis-prod
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data_prod:/data
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    networks:
+      app_net:
+        aliases:
+          - redis
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  redis_data_prod:
+
+networks:
+  app_net:
+    external: true
+    name: dataset_app_net

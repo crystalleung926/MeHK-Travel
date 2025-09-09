@@ -1,0 +1,57 @@
+services:
+  backend:
+    build:
+      context: .
+    image: aws-hackathon-backend:latest
+    container_name: aws-hackathon-backend
+    ports:
+      - "5001:5001"
+    volumes:
+      - .:/app
+      - ./logs:/app/logs  # Mount logs directory
+      - ./uploads:/app/uploads  # Mount uploads directory
+    #  - ../.aws:/root/.aws:ro  # Mount AWS credentials from workspace (read-only)
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FLASK_ENV=development
+   
+    env_file:
+      - .env.dev
+    
+    networks:
+      app_net:
+        aliases:
+          - backend
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+#   redis:
+#     image: redis:7-alpine
+#     container_name: redis
+#     ports:
+#       - "6379:6379"
+#     volumes:
+#       - redis_data:/data
+#     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+#     networks:
+#       app_net:
+#         aliases:
+#           - redis
+#     logging:
+#       driver: "json-file"
+#       options:
+#         max-size: "10m"
+#         max-file: "3"
+
+# volumes:
+#   redis_data:
+
+networks:
+  app_net:
+    external: true
+    name: dataset_app_net
+
+

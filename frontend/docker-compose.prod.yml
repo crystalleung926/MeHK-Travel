@@ -1,0 +1,18 @@
+services:
+  frontend:
+    build:
+      context: .
+    image: aws-hackathon-frontend:latest
+    container_name: aws-hackathon-frontend
+    ports:
+      - "5173:8080"
+    networks:
+      - app_net
+
+networks:
+  app_net:
+    external: true
+    name: dataset_app_net
+
+
+

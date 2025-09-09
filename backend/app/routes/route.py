@@ -1,0 +1,58 @@
+from flask import Flask
+from flask_cors import CORS
+from dotenv import load_dotenv
+import os
+import logging
+import sys
+
+
+from app.routes.place import place_bp
+
+def create_app() -> Flask:
+    app = Flask(__name__)
+    app.url_map.strict_slashes = False  # Allow both /api/v1/place and /api/v1/place/
+    load_dotenv()
+    
+    # Configure logging
+    configure_logging(app)
+    
+    # Configure CORS - Only allow Nginx proxy (same origin)
+    CORS(app, resources={
+        r"/api/*": {"origins": ["http://localhost:5173", "http://127.0.0.1:5173"]},
+        r"/auth/*": {"origins": ["http://localhost:5173", "http://127.0.0.1:5173"]}
+    })
+    
+    # Configure JWT
+
+    app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY', 'your-secret-key-change-in-production')
+    app.config['JWT_ACCESS_TOKEN_EXPIRE_MINUTES'] = int(os.getenv('JWT_ACCESS_TOKEN_EXPIRE_MINUTES', '30'))
+    
+    # Initialize database - Using absolute imports
+
+    # Register blueprints
+    app.register_blueprint(place_bp, url_prefix="/api/v1/place")
+    
+    return app
+
+
+#logging system
+def configure_logging(app):
+    """Configure structured logging for the Flask app"""
+    # Get worker ID from environment (Gunicorn sets this)
+    worker_id = os.getenv('SERVER_SOFTWARE', 'unknown')
+    
+    # Configure log format with worker identification
+    log_format = f'%(asctime)s [%(levelname)s] [Worker-{worker_id}] %(name)s: %(message)s'
+    
+    # Set up logging
+    logging.basicConfig(
+        level=logging.INFO,
+        format=log_format,
+        handlers=[
+            logging.StreamHandler(sys.stdout)
+        ]
+    )
+    
+    # Set Flask app logger level
+    app.logger.setLevel(logging.INFO)
+    
