@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { events, searchEvents } from '../data/events';
 
 const Search: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [recentSearches] = useState([
+  const [recentSearches, setRecentSearches] = useState([
     'Art Basel',
     '音樂節',
     'Central',
@@ -10,12 +11,31 @@ const Search: React.FC = () => {
     '週末活動'
   ]);
 
-  const searchSuggestions = [
-    { type: 'event', name: 'Hong Kong Wine & Dine Festival', icon: '🍷' },
-    { type: 'venue', name: 'Hong Kong Convention Centre', icon: '🏢' },
-    { type: 'location', name: 'Central District', icon: '📍' },
-    { type: 'event', name: 'Art Basel Hong Kong', icon: '🎨' }
+  // Get search results
+  const searchResults = useMemo(() => {
+    return searchEvents(searchQuery, events);
+  }, [searchQuery]);
+
+  // Quick filter options
+  const quickFilters = [
+    { label: '本週末', query: '' },
+    { label: '免費活動', query: '免費' },
+    { label: '戶外活動', query: '' },
+    { label: '中環區', query: 'Central' },
+    { label: '文化藝術', query: '展覽' },
+    { label: '表演', query: '表演' },
   ];
+
+  const handleQuickFilter = (query: string) => {
+    setSearchQuery(query);
+    if (query && !recentSearches.includes(query)) {
+      setRecentSearches([query, ...recentSearches.slice(0, 4)]);
+    }
+  };
+
+  const handleRecentSearch = (query: string) => {
+    setSearchQuery(query);
+  };
 
   return (
     <div className="page-container">
@@ -57,37 +77,58 @@ const Search: React.FC = () => {
           快篩建議
         </h2>
         <div className="quick-filters">
-          <button className="filter-chip">本週末</button>
-          <button className="filter-chip">免費活動</button>
-          <button className="filter-chip">戶外活動</button>
-          <button className="filter-chip">中環區</button>
-          <button className="filter-chip">文化藝術</button>
+          {quickFilters.map((filter, index) => (
+            <button 
+              key={index}
+              className="filter-chip"
+              onClick={() => handleQuickFilter(filter.query)}
+            >
+              {filter.label}
+            </button>
+          ))}
         </div>
       </section>
 
-      {/* Search Suggestions */}
+      {/* Search Results */}
       {searchQuery && (
         <section className="glass-card">
           <h2 className="section-title">
-            <span className="icon">💡</span>
-            搜尋建議
+            <span className="icon">📋</span>
+            搜尋結果 ({searchResults.length})
           </h2>
-          <div className="suggestions-list">
-            {searchSuggestions
-              .filter(suggestion => 
-                suggestion.name.toLowerCase().includes(searchQuery.toLowerCase())
-              )
-              .map((suggestion, index) => (
-                <div key={index} className="suggestion-item">
-                  <span className="suggestion-icon">{suggestion.icon}</span>
-                  <div className="suggestion-content">
-                    <span className="suggestion-name">{suggestion.name}</span>
-                    <span className="suggestion-type">{suggestion.type}</span>
+          {searchResults.length > 0 ? (
+            <div className="search-results">
+              {searchResults.map(event => (
+                <div key={event.id} className="search-result-item" onClick={() => window.location.href = `/event/${event.id}`}>
+                  <img src={event.image || 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=100'} alt={event.title} className="result-image" />
+                  <div className="result-content">
+                    <h3 className="result-title">{event.title}</h3>
+                    <p className="result-category">
+                      <span className="category-badge">{event.category}</span>
+                    </p>
+                    <p className="result-location">
+                      <span className="icon">📍</span>
+                      {event.location}
+                    </p>
+                    <p className="result-date">
+                      <span className="icon">📅</span>
+                      {event.date}
+                    </p>
+                    <div className="result-tags">
+                      {event.isFree && <span className="tag free-tag">免費</span>}
+                      <span className="tag price-tag">HK${event.price}</span>
+                    </div>
                   </div>
                 </div>
-              ))
-            }
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state">
+              <span className="empty-icon">🔍</span>
+              <p>沒有找到相關活動</p>
+              <p className="empty-subtitle">試試其他搜尋關鍵字</p>
+            </div>
+          )}
         </section>
       )}
 
@@ -103,7 +144,7 @@ const Search: React.FC = () => {
               <button
                 key={index}
                 className="recent-search-item"
-                onClick={() => setSearchQuery(search)}
+                onClick={() => handleRecentSearch(search)}
               >
                 <span className="icon">🔍</span>
                 {search}
@@ -120,23 +161,23 @@ const Search: React.FC = () => {
           熱門搜尋
         </h2>
         <div className="popular-searches">
-          <div className="popular-item">
+          <div className="popular-item" onClick={() => setSearchQuery('Wine')}>
             <span className="rank">1</span>
-            <span className="search-term">Wine & Dine Festival</span>
+            <span className="search-term">香港美酒佳餚巡禮</span>
           </div>
-          <div className="popular-item">
+          <div className="popular-item" onClick={() => setSearchQuery('展覽')}>
             <span className="rank">2</span>
-            <span className="search-term">Art Basel</span>
+            <span className="search-term">中秋綵燈展</span>
           </div>
-          <div className="popular-item">
+          <div className="popular-item" onClick={() => setSearchQuery('表演')}>
             <span className="rank">3</span>
-            <span className="search-term">Dragon Boat Festival</span>
+            <span className="search-term">魯根斯基鋼琴演奏會</span>
           </div>
-          <div className="popular-item">
+          <div className="popular-item" onClick={() => setSearchQuery('Central')}>
             <span className="rank">4</span>
-            <span className="search-term">Central District</span>
+            <span className="search-term">中環活動</span>
           </div>
-          <div className="popular-item">
+          <div className="popular-item" onClick={() => setSearchQuery('免費')}>
             <span className="rank">5</span>
             <span className="search-term">免費活動</span>
           </div>
