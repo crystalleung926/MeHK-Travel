@@ -1,4 +1,9 @@
 ﻿import os
+import sys
+
+# Add the current directory to Python path for Docker
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 from app.routes.route import create_app
 
 application = create_app()

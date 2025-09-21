@@ -1,18 +1,22 @@
 FROM python:3.11-slim
 
-# Install system dependencies
+# Install system dependencies (minimal for psycopg2-binary)
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 \
     build-essential \
+    gcc \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Copy requirements and install
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# Copy requirements and install with optimizations
+COPY requirements-minimal.txt ./requirements.txt
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir --timeout=1000 -r requirements.txt
 
-# Copy source
-COPY . .
+# Copy source - copy the app directory contents to /app
+COPY app/ ./app/
+COPY wsgi.py ./
 
 # Waitress runs the Flask application factory
 ENV PORT=5001

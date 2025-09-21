@@ -7,12 +7,11 @@ services:
     ports:
       - "5173:8080"
     networks:
-      - app_net
+      - hackathon-aws-network
 
 networks:
-  app_net:
+  hackathon-aws-network:
     external: true
-    name: dataset_app_net
     
 
 

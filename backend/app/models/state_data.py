@@ -1,0 +1,151 @@
+from typing import List, Dict, Any, Optional
+from pydantic import BaseModel
+from datetime import datetime
+
+
+class WeatherData(BaseModel):
+    """Weather information model"""
+    location: str
+    temperature: Optional[float] = None
+    condition: Optional[str] = None
+    humidity: Optional[float] = None
+    wind_speed: Optional[float] = None
+    wind_direction: Optional[str] = None
+    precipitation_probability: Optional[float] = None
+    timestamp: Optional[datetime] = None
+    summary: Optional[str] = None
+    warnings: List[str] = []
+
+
+class EventData(BaseModel):
+    """Event information model"""
+    event_name: str
+    event_type: str
+    date_start: str
+    date_end: Optional[str] = None
+    time: Optional[str] = None
+    location: str
+    address: Optional[str] = None
+    price: Optional[str] = None
+    description: Optional[str] = None
+    url: Optional[str] = None
+    website: Optional[str] = None
+    source: str
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+
+
+class PlaceData(BaseModel):
+    """Place information model"""
+    name: str
+    address: str
+    description: Optional[str] = None
+    rating: Optional[float] = None
+    price_level: Optional[str] = None
+    place_type: Optional[str] = None
+    url: Optional[str] = None
+    website: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    opening_hours: Optional[Dict[str, Any]] = None
+    photos: List[str] = []
+
+
+class RouteData(BaseModel):
+    """Route information model"""
+    route_id: str
+    name: str
+    description: Optional[str] = None
+    total_distance: Optional[float] = None
+    total_duration: Optional[int] = None  # in minutes
+    transportation_mode: str  # walking, driving, public_transport
+    waypoints: List[Dict[str, Any]] = []
+    polyline: Optional[str] = None
+    map_url: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class ToolExecutionResult(BaseModel):
+    """Tool execution result model"""
+    tool_name: str
+    tool_call_id: str
+    success: bool
+    execution_time: Optional[float] = None
+    error_message: Optional[str] = None
+    raw_result: Optional[str] = None
+
+
+class StateData(BaseModel):
+    """Structured state data model for chat responses"""
+    # Core data
+    weather: List[WeatherData] = []
+    events: List[EventData] = []
+    places: List[PlaceData] = []
+    routes: List[RouteData] = []
+    
+    # Tool execution metadata
+    tool_results: List[ToolExecutionResult] = []
+    total_tools_executed: int = 0
+    
+    # Session metadata
+    conversation_id: str
+    session_id: str
+    user_id: str
+    timestamp: datetime
+    
+    # Processing metadata
+    processing_time: Optional[float] = None
+    human_intervention_required: bool = False
+    intervention_type: Optional[str] = None
+    
+    def add_weather(self, weather_data: WeatherData):
+        """Add weather data to state"""
+        self.weather.append(weather_data)
+    
+    def add_event(self, event_data: EventData):
+        """Add event data to state"""
+        self.events.append(event_data)
+    
+    def add_place(self, place_data: PlaceData):
+        """Add place data to state"""
+        self.places.append(place_data)
+    
+    def add_route(self, route_data: RouteData):
+        """Add route data to state"""
+        self.routes.append(route_data)
+    
+    def add_tool_result(self, tool_result: ToolExecutionResult):
+        """Add tool execution result"""
+        self.tool_results.append(tool_result)
+        self.total_tools_executed = len(self.tool_results)
+    
+    def get_summary(self) -> Dict[str, Any]:
+        """Get a summary of the state data"""
+        return {
+            "weather_count": len(self.weather),
+            "events_count": len(self.events),
+            "places_count": len(self.places),
+            "routes_count": len(self.routes),
+            "tools_executed": self.total_tools_executed,
+            "human_intervention_required": self.human_intervention_required,
+            "intervention_type": self.intervention_type
+        }
+    
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for JSON serialization"""
+        return {
+            "weather": [w.dict() for w in self.weather],
+            "events": [e.dict() for e in self.events],
+            "places": [p.dict() for p in self.places],
+            "routes": [r.dict() for r in self.routes],
+            "tool_results": [t.dict() for t in self.tool_results],
+            "total_tools_executed": self.total_tools_executed,
+            "conversation_id": self.conversation_id,
+            "session_id": self.session_id,
+            "user_id": self.user_id,
+            "timestamp": self.timestamp.isoformat(),
+            "processing_time": self.processing_time,
+            "human_intervention_required": self.human_intervention_required,
+            "intervention_type": self.intervention_type,
+            "summary": self.get_summary()
+        }

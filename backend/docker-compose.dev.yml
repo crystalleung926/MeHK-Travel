@@ -11,15 +11,16 @@ services:
       - ./logs:/app/logs  # Mount logs directory
       - ./uploads:/app/uploads  # Mount uploads directory
     #  - ../.aws:/root/.aws:ro  # Mount AWS credentials from workspace (read-only)
+    working_dir: /app
     environment:
       - PYTHONUNBUFFERED=1
       - FLASK_ENV=development
-   
+      - DATABASE_URL=postgresql://hk_travel_user:hk_travel_password@hk-travel-postgres:5432/hk_travel_db
+      
     env_file:
       - .env.dev
-    
     networks:
-      app_net:
+      hackathon-aws-network:
         aliases:
           - backend
     logging:
@@ -50,8 +51,7 @@ services:
 #   redis_data:
 
 networks:
-  app_net:
+  hackathon-aws-network:
     external: true
-    name: dataset_app_net
 
 
