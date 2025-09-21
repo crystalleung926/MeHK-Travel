@@ -86,13 +86,6 @@ const Tickets: React.FC = () => {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h1 className="page-title">
-          <span className="icon">🎫</span>
-          票券與提醒
-        </h1>
-        <p className="page-subtitle">管理你的活動票券</p>
-      </div>
 
       {/* Tab Navigation */}
       <section className="glass-card">

@@ -9,8 +9,7 @@ const EventDetail: React.FC = () => {
 
   // Find the event by ID
   const event = useMemo(() => {
-    const eventId = parseInt(id || '0');
-    return events.find(e => e.id === eventId);
+    return events.find((e: any) => e.id === id);
   }, [id]);
 
   // If event not found, show error page
@@ -62,7 +61,7 @@ const EventDetail: React.FC = () => {
 
   // Similar events (same category, excluding current event)
   const similarEvents = events
-    .filter(e => e.category === event.category && e.id !== event.id)
+    .filter((e: any) => e.category === event.category && e.id !== event.id)
     .slice(0, 3);
 
   const handleAddToItinerary = () => {
@@ -307,7 +306,7 @@ const EventDetail: React.FC = () => {
             相關活動
           </h2>
           <div className="similar-events">
-            {similarEvents.map(similarEvent => (
+            {similarEvents.map((similarEvent: any) => (
               <div 
                 key={similarEvent.id} 
                 className="similar-event-card"

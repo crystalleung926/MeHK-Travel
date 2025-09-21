@@ -50,13 +50,6 @@ const WeatherCenter: React.FC = () => {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h1 className="page-title">
-          <span className="icon">⛅</span>
-          天氣中心
-        </h1>
-        <p className="page-subtitle">活動天氣資訊</p>
-      </div>
 
       {/* Current Weather */}
       <section className="glass-card">

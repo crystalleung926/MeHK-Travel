@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { events, categories, filterEvents } from '../data/events';
+import type { Event as EventType } from '../models/Event';
 
 const Discover: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -27,14 +28,6 @@ const Discover: React.FC = () => {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h1 className="page-title">
-          <span className="app-icon">🎪</span>
-          Mega Events HK
-        </h1>
-        <p className="page-subtitle">探索香港精彩活動</p>
-      </div>
-
       {/* Featured Section */}
       <section className="glass-card">
         <h2 className="section-title">
@@ -42,7 +35,7 @@ const Discover: React.FC = () => {
           精選與趨勢
         </h2>
         <div className="featured-grid">
-          {featuredEvents.map(event => (
+          {featuredEvents.map((event: EventType) => (
             <div key={event.id} className="event-card" onClick={() => window.location.href = `/event/${event.id}`}>
               <img src={event.image || 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=400'} alt={event.title} className="event-image" />
               <div className="event-content">
@@ -82,7 +75,7 @@ const Discover: React.FC = () => {
           類別瀏覽
         </h2>
         <div className="category-grid">
-          {categories.map(category => (
+          {categories.map((category: any) => (
             <button
               key={category.id}
               className={`category-button ${selectedCategory === category.id ? 'active' : ''}`}
@@ -141,7 +134,7 @@ const Discover: React.FC = () => {
               type="date" 
               className="form-input"
               value={filters.dateRange.start}
-              onChange={(e) => handleFilterChange('dateRange', { ...filters.dateRange, start: e.target.value })}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('dateRange', { ...filters.dateRange, start: e.target.value })}
             />
           </div>
           <div className="filter-group">
@@ -150,7 +143,7 @@ const Discover: React.FC = () => {
               type="date" 
               className="form-input"
               value={filters.dateRange.end}
-              onChange={(e) => handleFilterChange('dateRange', { ...filters.dateRange, end: e.target.value })}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('dateRange', { ...filters.dateRange, end: e.target.value })}
             />
           </div>
           <div className="filter-group">
@@ -158,7 +151,7 @@ const Discover: React.FC = () => {
             <select 
               className="form-select"
               value={filters.location}
-              onChange={(e) => handleFilterChange('location', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFilterChange('location', e.target.value)}
             >
               <option value="">所有地區</option>
               <option value="中環">中環</option>
@@ -174,14 +167,14 @@ const Discover: React.FC = () => {
                 <input 
                   type="checkbox" 
                   checked={filters.isOutdoor === false}
-                  onChange={(e) => handleFilterChange('isOutdoor', e.target.checked ? false : undefined)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('isOutdoor', e.target.checked ? false : undefined)}
                 /> 室內
               </label>
               <label>
                 <input 
                   type="checkbox"
                   checked={filters.isOutdoor === true}
-                  onChange={(e) => handleFilterChange('isOutdoor', e.target.checked ? true : undefined)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('isOutdoor', e.target.checked ? true : undefined)}
                 /> 戶外
               </label>
             </div>
@@ -193,14 +186,14 @@ const Discover: React.FC = () => {
                 <input 
                   type="checkbox"
                   checked={filters.isFree === true}
-                  onChange={(e) => handleFilterChange('isFree', e.target.checked ? true : undefined)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('isFree', e.target.checked ? true : undefined)}
                 /> 免費
               </label>
               <label>
                 <input 
                   type="checkbox"
                   checked={filters.isFree === false}
-                  onChange={(e) => handleFilterChange('isFree', e.target.checked ? false : undefined)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('isFree', e.target.checked ? false : undefined)}
                 /> 收費
               </label>
             </div>

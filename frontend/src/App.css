@@ -59,15 +59,12 @@ body {
 
 /* App Layout */
 .app {
+  height: 100vh;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
 
-.main-content {
-  flex: 1;
-  padding-bottom: 90px; /* Space for bottom navigation */
-}
 
 /* Page Container */
 .page-container {
@@ -535,20 +532,32 @@ body {
   transition: height 0.3s ease;
 }
 
-/* Bottom Navigation */
+/* App Layout - 3 Section Structure */
+.app-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 100vh;
+}
+
+/* Main Content - Takes remaining space */
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0; /* Allow content to shrink */
+  height: 100%; /* Take full height of parent */
+}
+
+/* Bottom Navigation - Takes fixed space at bottom */
 .bottom-navigation {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: white;
   border-top: 1px solid var(--glass-border);
   display: flex;
   justify-content: space-around;
   padding: var(--spacing-sm) 0;
-  z-index: 1000;
+  height: 80px; /* Fixed height for consistent spacing */
+  flex-shrink: 0; /* Don't shrink */
 }
 
 .nav-item {

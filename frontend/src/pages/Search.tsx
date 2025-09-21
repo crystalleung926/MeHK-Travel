@@ -39,13 +39,6 @@ const Search: React.FC = () => {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h1 className="page-title">
-          <span className="icon">🔍</span>
-          搜尋活動
-        </h1>
-      </div>
-
       {/* Search Bar */}
       <section className="glass-card">
         <div className="search-container">
@@ -98,7 +91,7 @@ const Search: React.FC = () => {
           </h2>
           {searchResults.length > 0 ? (
             <div className="search-results">
-              {searchResults.map(event => (
+              {searchResults.map((event: any) => (
                 <div key={event.id} className="search-result-item" onClick={() => window.location.href = `/event/${event.id}`}>
                   <img src={event.image || 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=100'} alt={event.title} className="result-image" />
                   <div className="result-content">

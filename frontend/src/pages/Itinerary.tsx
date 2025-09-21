@@ -70,13 +70,6 @@ const Itinerary: React.FC = () => {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h1 className="page-title">
-          <span className="icon">📅</span>
-          我的行程
-        </h1>
-        <p className="page-subtitle">管理你的活動行程</p>
-      </div>
 
       {/* View Mode Toggle */}
       <section className="glass-card">

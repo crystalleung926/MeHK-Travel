@@ -7,7 +7,7 @@ const BottomNavigation: React.FC = () => {
   const navItems = [
     { path: '/discover', icon: '🎭', label: '探索' },
     { path: '/search', icon: '🔍', label: '搜尋' },
-    { path: '/itinerary', icon: '📅', label: '行程' },
+    { path: '/ai-planner', icon: '🤖', label: 'AI 行程' },
     { path: '/tickets', icon: '🎫', label: '票券' },
     { path: '/weather', icon: '⛅', label: '天氣' }
   ];
