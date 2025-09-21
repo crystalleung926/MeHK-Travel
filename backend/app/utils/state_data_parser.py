@@ -171,3 +171,4 @@ class StateDataParser:
             user_id=user_id,
             timestamp=datetime.now()
         )
+

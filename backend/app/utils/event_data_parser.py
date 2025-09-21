@@ -324,3 +324,4 @@ class EventDataParser:
             formatted_events.append(event_info)
         
         return "\n\n".join(formatted_events)
+

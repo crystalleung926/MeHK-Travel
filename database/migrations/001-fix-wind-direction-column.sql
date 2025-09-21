@@ -11,3 +11,4 @@ ALTER COLUMN wind_direction TYPE TEXT;
 -- Verify the change
 \d weather.weather_forecasts;
 
+

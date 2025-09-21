@@ -1,12 +1,11 @@
 from flask import Blueprint, request, current_app
 from app.services.weather_service import HongKongWeatherService
-from app.services.scheduler_service import scheduler
 from app.models.response import FlaskResponse
 import logging
 
 weather_bp = Blueprint('weather', __name__)
 
-# Initialize weather service
+# Initialize weather service (database version)
 weather_service = HongKongWeatherService()
 
 @weather_bp.route('/current', methods=['GET'])
@@ -18,19 +17,33 @@ def get_current_weather():
         
         current_app.logger.info(f"Getting current weather for {location}, warnings: {include_warnings}")
         
-        # Get weather summary with optional warnings
-        weather_summary = weather_service.get_weather_summary(location, include_warnings=include_warnings)
-        
-        # Get current weather for timestamp
+        # Get current weather data
         current_weather = weather_service.get_current_weather(location)
-        timestamp = current_weather.created_at.isoformat() if current_weather and current_weather.created_at else None
+        
+        if not current_weather:
+            # Try to update weather data if not available
+            try:
+                weather_service.update_weather_forecasts()
+                current_weather = weather_service.get_current_weather(location)
+            except Exception as e:
+                current_app.logger.warning(f"Failed to update weather data: {e}")
+        
+        if not current_weather:
+            return FlaskResponse.internal_error("Weather data not available")
+        
+        # Format weather data for frontend
+        weather_data = {
+            "location": location,
+            "temperature": current_weather.temperature_avg or current_weather.temperature_max or 0,
+            "condition": current_weather.weather_condition or "Unknown",
+            "humidity": current_weather.humidity_avg or 0,
+            "wind_speed": current_weather.wind_speed or 0,
+            "uv_index": 5,  # Default UV index
+            "timestamp": current_weather.created_at.isoformat() if current_weather.created_at else None
+        }
         
         return FlaskResponse.success(
-            data={
-                "location": location,
-                "weather_summary": weather_summary,
-                "timestamp": timestamp
-            },
+            data=weather_data,
             message="Current weather retrieved successfully"
         )
         
@@ -88,15 +101,12 @@ def get_weather_forecast():
 def get_critical_warnings():
     """Get critical weather warnings (typhoon, black rain, etc.)"""
     try:
-        warnings = weather_service.get_critical_warnings()
+        # Get weather warnings from service
+        warnings_data = weather_service.get_weather_warnings()
         
         return FlaskResponse.success(
-            data={
-                "warnings": warnings,
-                "has_warnings": bool(warnings),
-                "location": "Hong Kong"
-            },
-            message="Critical warnings retrieved successfully"
+            data=warnings_data,
+            message="Weather warnings retrieved successfully"
         )
         
     except Exception as e:
@@ -107,7 +117,7 @@ def get_critical_warnings():
 def health_check():
     """Health check for weather service"""
     try:
-        current_weather = weather_service.get_current_weather()
+        current_weather = weather_service.get_current_weather("Hong Kong")
         
         return FlaskResponse.success(
             data={

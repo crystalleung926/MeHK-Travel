@@ -198,3 +198,4 @@ class ToolResultProcessorNode:
         processed['structured_data'] = result_data
         processed['summary'] = f"Tool {processed['tool_name']} completed"
         return processed
+

@@ -69,3 +69,4 @@ class DateUtils:
         except Exception as e:
             logger.error(f"Error formatting date {date_str}: {e}")
             return date_str
+

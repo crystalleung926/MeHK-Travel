@@ -174,6 +174,52 @@ class WeatherDatabase:
         finally:
             session.close()
     
+    def get_recent_current_weather(self, location: str = "Hong Kong", minutes: int = 30) -> Optional[WeatherForecast]:
+        """Get recent current weather data within specified minutes"""
+        session = self.get_session()
+        try:
+            cutoff_time = datetime.utcnow() - timedelta(minutes=minutes)
+            return session.query(WeatherForecast).filter(
+                WeatherForecast.location == location,
+                WeatherForecast.forecast_date == date.today(),  # Current day
+                WeatherForecast.created_at >= cutoff_time
+            ).order_by(WeatherForecast.created_at.desc()).first()
+        finally:
+            session.close()
+    
+    def save_current_weather(self, weather_data: WeatherForecast) -> WeatherForecast:
+        """Save current weather data to database"""
+        session = self.get_session()
+        try:
+            # Check if current weather already exists for today
+            existing = session.query(WeatherForecast).filter(
+                WeatherForecast.forecast_date == weather_data.forecast_date,
+                WeatherForecast.location == weather_data.location
+            ).first()
+            
+            if existing:
+                # Update existing record
+                for attr in ['temperature_min', 'temperature_max', 'temperature_avg', 
+                           'humidity_avg', 'weather_condition', 'weather_description',
+                           'wind_speed', 'wind_direction', 'precipitation_probability',
+                           'uv_index', 'visibility', 'pressure', 'raw_data']:
+                    if hasattr(weather_data, attr):
+                        setattr(existing, attr, getattr(weather_data, attr))
+                existing.updated_at = datetime.utcnow()
+                session.commit()
+                return existing
+            else:
+                # Create new record
+                session.add(weather_data)
+                session.commit()
+                session.refresh(weather_data)
+                return weather_data
+        except Exception as e:
+            session.rollback()
+            raise e
+        finally:
+            session.close()
+
     def cleanup_old_data(self, days_to_keep: int = 30):
         """Clean up old weather data"""
         session = self.get_session()

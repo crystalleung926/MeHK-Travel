@@ -149,3 +149,4 @@ class StateData(BaseModel):
             "intervention_type": self.intervention_type,
             "summary": self.get_summary()
         }
+

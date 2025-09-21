@@ -11,6 +11,7 @@ services:
       - ./logs:/app/logs  # Mount logs directory
       - ./uploads:/app/uploads  # Mount uploads directory
     #  - ../.aws:/root/.aws:ro  # Mount AWS credentials from workspace (read-only)
+      - C:\Users\yanya\AppData\Roaming\gcloud:/root/.config/gcloud:ro  # Mount gcloud credentials
     working_dir: /app
     environment:
       - PYTHONUNBUFFERED=1

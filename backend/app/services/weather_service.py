@@ -47,6 +47,124 @@ class HongKongWeatherService:
             raise Exception(f"Weather data fetch failed: {str(e)}")
     
     
+    def parse_current_weather_data(self, raw_data: Dict[str, Any], location: str = "Hong Kong") -> Optional[WeatherForecast]:
+        """Parse current weather data from rhrread API"""
+        try:
+            # Extract current weather information
+            temperature_data = raw_data.get('temperature', {}).get('data', [])
+            humidity_data = raw_data.get('humidity', {}).get('data', [])
+            uv_data = raw_data.get('uvindex', {}).get('data', [])
+            icon_data = raw_data.get('icon', [])
+            update_time = raw_data.get('updateTime', '')
+            
+            # Get average temperature from all locations
+            if temperature_data:
+                temps = [float(item['value']) for item in temperature_data if 'value' in item]
+                avg_temp = sum(temps) / len(temps) if temps else 0
+                min_temp = min(temps) if temps else avg_temp
+                max_temp = max(temps) if temps else avg_temp
+            else:
+                avg_temp = min_temp = max_temp = 0
+            
+            # Get average humidity
+            if humidity_data:
+                humidities = [float(item['value']) for item in humidity_data if 'value' in item]
+                avg_humidity = sum(humidities) / len(humidities) if humidities else 0
+            else:
+                avg_humidity = 0
+            
+            # Get UV index
+            uv_index = 0
+            if uv_data:
+                uv_values = [float(item['value']) for item in uv_data if 'value' in item]
+                uv_index = sum(uv_values) / len(uv_values) if uv_values else 0
+            
+            # Map weather icon to condition
+            weather_condition = self.map_weather_icon_to_condition(icon_data[0] if icon_data else 0)
+            
+            # Create WeatherForecast object
+            current_weather = WeatherForecast(
+                forecast_date=date.today(),
+                location=location,
+                temperature_min=min_temp,
+                temperature_max=max_temp,
+                temperature_avg=avg_temp,
+                humidity_avg=avg_humidity,
+                weather_condition=weather_condition,
+                weather_description=f"Current weather: {weather_condition}",
+                wind_speed=0,  # Not available in current weather API
+                wind_direction="Unknown",
+                precipitation_probability=0,
+                uv_index=int(uv_index),
+                visibility=0,
+                pressure=0,
+                raw_data=raw_data,
+                created_at=datetime.utcnow(),
+                updated_at=datetime.utcnow()
+            )
+            
+            return current_weather
+            
+        except Exception as e:
+            logger.error(f"Failed to parse current weather data: {e}")
+            return None
+
+    def map_weather_icon_to_condition(self, icon_code: int) -> str:
+        """Map Hong Kong Observatory weather icon code to condition"""
+        icon_mapping = {
+            50: "Sunny",
+            51: "Sunny",
+            52: "Sunny",
+            53: "Partly Cloudy",
+            54: "Partly Cloudy", 
+            55: "Partly Cloudy",
+            56: "Partly Cloudy",
+            57: "Partly Cloudy",
+            58: "Partly Cloudy",
+            59: "Partly Cloudy",
+            60: "Partly Cloudy",
+            61: "Partly Cloudy",
+            62: "Cloudy",
+            63: "Cloudy",
+            64: "Cloudy",
+            65: "Cloudy",
+            66: "Cloudy",
+            67: "Cloudy",
+            68: "Cloudy",
+            69: "Cloudy",
+            70: "Cloudy",
+            71: "Cloudy",
+            72: "Cloudy",
+            73: "Cloudy",
+            74: "Cloudy",
+            75: "Cloudy",
+            76: "Cloudy",
+            77: "Cloudy",
+            78: "Cloudy",
+            79: "Cloudy",
+            80: "Cloudy",
+            81: "Cloudy",
+            82: "Cloudy",
+            83: "Cloudy",
+            84: "Cloudy",
+            85: "Cloudy",
+            86: "Cloudy",
+            87: "Cloudy",
+            88: "Cloudy",
+            89: "Cloudy",
+            90: "Sunny",
+            91: "Sunny",
+            92: "Sunny",
+            93: "Sunny",
+            94: "Sunny",
+            95: "Sunny",
+            96: "Sunny",
+            97: "Sunny",
+            98: "Sunny",
+            99: "Sunny"
+        }
+        return icon_mapping.get(icon_code, "Unknown")
+
     def parse_weather_data(self, raw_data: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Parse raw weather API data into structured format"""
         try:
@@ -205,9 +323,34 @@ class HongKongWeatherService:
         return self.db.get_weather_forecasts(start_date, end_date, location)
     
     def get_current_weather(self, location: str = "Hong Kong") -> Optional[WeatherForecast]:
-        """Get current weather (today's forecast)"""
-        today = date.today()
-        return self.get_weather_forecast(today, location)
+        """Get current weather with smart caching"""
+        try:
+            # First, try to get recent data from database (within last 30 minutes)
+            recent_weather = self.db.get_recent_current_weather(location, minutes=30)
+            
+            if recent_weather:
+                logger.info(f"Using cached current weather data from {recent_weather.created_at}")
+                return recent_weather
+            
+            # If no recent data, fetch from API
+            logger.info("Fetching fresh current weather data from API")
+            raw_data = self.fetch_weather_data("rhrread")
+            
+            # Parse current weather data
+            current_weather = self.parse_current_weather_data(raw_data, location)
+            
+            if current_weather:
+                # Store in database for caching
+                self.db.save_current_weather(current_weather)
+                logger.info("Current weather data cached in database")
+            
+            return current_weather
+            
+        except Exception as e:
+            logger.error(f"Failed to get current weather: {e}")
+            # Fallback to today's forecast if available
+            today = date.today()
+            return self.get_weather_forecast(today, location)
     
     def get_week_forecast(self, location: str = "Hong Kong") -> List[WeatherForecast]:
         """Get 9-day weather forecast"""
@@ -325,6 +468,95 @@ class HongKongWeatherService:
         except Exception as e:
             logger.warning(f"Failed to fetch critical warnings: {e}")
             return ""
+    
+    def get_weather_warnings(self) -> Dict[str, Any]:
+        """Get current weather warnings from Hong Kong Observatory API"""
+        try:
+            # Fetch warning summary data
+            warnsum_data = self.fetch_weather_data("warnsum")
+            
+            # Fetch detailed warning information
+            warning_data = self.fetch_weather_data("warningInfo")
+            
+            # Parse warnings
+            warnings = self.parse_weather_warnings(warnsum_data, warning_data)
+            
+            return warnings
+            
+        except Exception as e:
+            logger.error(f"Failed to get weather warnings: {e}")
+            return {
+                "warnings": [],
+                "has_warnings": False,
+                "location": "Hong Kong",
+                "error": str(e)
+            }
+    
+    def parse_weather_warnings(self, warnsum_data: Dict[str, Any], warning_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Parse weather warnings from API data"""
+        try:
+            warnings = []
+            
+            # Process warning summary
+            if warnsum_data:
+                for warning_code, warning_info in warnsum_data.items():
+                    if isinstance(warning_info, dict) and 'name' in warning_info:
+                        warning = {
+                            "code": warning_code,
+                            "name": warning_info.get('name', 'Unknown Warning'),
+                            "type": warning_info.get('type', 'Unknown'),
+                            "action": warning_info.get('actionCode', 'Unknown'),
+                            "issue_time": warning_info.get('issueTime', ''),
+                            "update_time": warning_info.get('updateTime', ''),
+                            "expire_time": warning_info.get('expireTime', ''),
+                            "status": "active" if warning_info.get('actionCode') in ['ISSUE', 'EXTEND'] else "cancelled"
+                        }
+                        warnings.append(warning)
+            
+            # Process detailed warning information
+            if 'details' in warning_data:
+                for detail in warning_data['details']:
+                    warning_code = detail.get('warningStatementCode', '')
+                    contents = detail.get('contents', [])
+                    
+                    # Find matching warning in our list
+                    for warning in warnings:
+                        if warning['code'] == warning_code:
+                            warning['details'] = contents
+                            warning['subtype'] = detail.get('subtype', '')
+                            break
+                    else:
+                        # Create new warning if not in summary
+                        warning = {
+                            "code": warning_code,
+                            "name": f"Weather Warning {warning_code}",
+                            "type": "Unknown",
+                            "action": "Unknown",
+                            "issue_time": detail.get('updateTime', ''),
+                            "update_time": detail.get('updateTime', ''),
+                            "expire_time": '',
+                            "status": "active",
+                            "details": contents,
+                            "subtype": detail.get('subtype', '')
+                        }
+                        warnings.append(warning)
+            
+            return {
+                "warnings": warnings,
+                "has_warnings": len(warnings) > 0,
+                "location": "Hong Kong",
+                "total_warnings": len(warnings),
+                "active_warnings": len([w for w in warnings if w.get('status') == 'active'])
+            }
+            
+        except Exception as e:
+            logger.error(f"Failed to parse weather warnings: {e}")
+            return {
+                "warnings": [],
+                "has_warnings": False,
+                "location": "Hong Kong",
+                "error": str(e)
+            }
     
     def cleanup_old_data(self, days_to_keep: int = 30):
         """Clean up old weather data"""
