@@ -94,10 +94,10 @@ const WeatherCard: React.FC<WeatherCardProps> = ({
 
   if (isLoading) {
     return (
-      <div className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl p-6 shadow-lg border border-blue-100">
+      <div className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-xl p-4 shadow-lg border border-blue-100">
         <div className="flex items-center justify-center space-x-2">
-          <div className="w-6 h-6 border-2 border-blue-300 border-t-blue-600 rounded-full animate-spin"></div>
-          <span className="text-gray-600">載入天氣資料中...</span>
+          <div className="w-4 h-4 border-2 border-blue-300 border-t-blue-600 rounded-full animate-spin"></div>
+          <span className="text-gray-600 text-sm">載入中...</span>
         </div>
       </div>
     );
@@ -105,15 +105,15 @@ const WeatherCard: React.FC<WeatherCardProps> = ({
 
   if (error) {
     return (
-      <div className="bg-gradient-to-br from-red-50 to-pink-50 rounded-2xl p-6 shadow-lg border border-red-100">
+      <div className="bg-gradient-to-br from-red-50 to-pink-50 rounded-xl p-4 shadow-lg border border-red-100">
         <div className="flex items-center space-x-2 text-red-600">
-          <span className="text-2xl">⚠️</span>
-          <span className="font-medium">無法載入天氣資料</span>
+          <span className="text-lg">⚠️</span>
+          <span className="font-medium text-sm">無法載入天氣資料</span>
         </div>
-        <p className="text-red-500 text-sm mt-1">{error}</p>
+        <p className="text-red-500 text-xs mt-1">{error}</p>
         <button
           onClick={onRefresh}
-          className="mt-3 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-sm transition-colors"
+          className="mt-2 px-3 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-xs transition-colors"
         >
           重試
         </button>
@@ -122,82 +122,81 @@ const WeatherCard: React.FC<WeatherCardProps> = ({
   }
 
   return (
-    <div className={`bg-gradient-to-br ${getWeatherGradient(weatherData.condition)} rounded-2xl p-6 shadow-xl border border-blue-200 relative overflow-hidden`}>
+    <div className={`bg-gradient-to-br ${getWeatherGradient(weatherData.condition)} rounded-xl p-4 shadow-lg border border-blue-200 relative overflow-hidden`}>
       {/* Background Pattern */}
       <div className="absolute inset-0 opacity-10">
-        <div className="absolute top-4 right-4 w-32 h-32 bg-white rounded-full"></div>
-        <div className="absolute bottom-4 left-4 w-20 h-20 bg-white rounded-full"></div>
+        <div className="absolute top-2 right-2 w-16 h-16 bg-white rounded-full"></div>
+        <div className="absolute bottom-2 left-2 w-10 h-10 bg-white rounded-full"></div>
       </div>
 
       {/* Header */}
-      <div className="relative z-10 flex items-center justify-between mb-4">
+      <div className="relative z-10 flex items-center justify-between mb-3">
         <div>
-          <h3 className="text-lg font-semibold text-white drop-shadow-lg">{location}</h3>
-          <p className="text-sm text-white/90 drop-shadow-md">{formatDate(date)}</p>
+          <h3 className="text-sm font-semibold text-white drop-shadow-lg">{location}</h3>
+          <p className="text-xs text-white/90 drop-shadow-md">{formatDate(date)}</p>
         </div>
         <button
           onClick={onRefresh}
-          className="p-2 text-white/80 hover:text-white hover:bg-white/20 rounded-lg transition-all duration-200"
+          className="p-1 text-white/80 hover:text-white hover:bg-white/20 rounded-lg transition-all duration-200"
           title="刷新天氣"
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
         </button>
       </div>
 
       {/* Main Weather Display */}
-      <div className="relative z-10 flex items-center justify-between mb-6">
-        <div className="flex items-center space-x-4">
-          <div className="text-6xl">
+      <div className="relative z-10 flex items-center justify-between mb-4">
+        <div className="flex items-center space-x-3">
+          <div className="text-4xl">
             {getWeatherIcon(weatherData.condition)}
           </div>
           <div>
-            <div className="text-5xl font-bold text-white drop-shadow-lg">
+            <div className="text-3xl font-bold text-white drop-shadow-lg">
               {weatherData.temperature}°
             </div>
-            <div className="text-lg text-white/90 font-medium drop-shadow-md">
+            {/* <div className="text-sm text-white/90 font-medium drop-shadow-md">
               {weatherData.condition}
-            </div>
+            </div> */}
           </div>
         </div>
       </div>
 
       {/* Weather Details Grid */}
-      <div className="relative z-10 grid grid-cols-3 gap-4 mb-4">
-        <div className="bg-white/80 backdrop-blur-sm rounded-xl p-3 flex items-center space-x-3 shadow-lg">
-          <Wind className="w-5 h-5 text-blue-600" />
+      <div className="relative z-10 grid grid-cols-3 gap-2">
+        <div className="bg-white/80 backdrop-blur-sm rounded-lg p-2 flex items-center space-x-2 shadow-lg">
+          <Wind className="w-4 h-4 text-blue-600" />
           <div>
             <div className="text-xs text-gray-600">風速</div>
-            <div className="text-sm font-semibold text-gray-800">{weatherData.windSpeed} km/h</div>
+            <div className="text-xs font-semibold text-gray-800">{weatherData.windSpeed} km/h</div>
           </div>
         </div>
 
-        <div className="bg-white/80 backdrop-blur-sm rounded-xl p-3 flex items-center space-x-3 shadow-lg">
-          <Droplets className="w-5 h-5 text-blue-600" />
+        <div className="bg-white/80 backdrop-blur-sm rounded-lg p-2 flex items-center space-x-2 shadow-lg">
+          <Droplets className="w-4 h-4 text-blue-600" />
           <div>
             <div className="text-xs text-gray-600">濕度</div>
-            <div className="text-sm font-semibold text-gray-800">{weatherData.humidity}%</div>
+            <div className="text-xs font-semibold text-gray-800">{weatherData.humidity}%</div>
           </div>
         </div>
 
-        <div className="bg-white/80 backdrop-blur-sm rounded-xl p-3 flex items-center space-x-3 shadow-lg">
-          <Eye className="w-5 h-5 text-blue-600" />
+        <div className="bg-white/80 backdrop-blur-sm rounded-lg p-2 flex items-center space-x-2 shadow-lg">
+          <Eye className="w-4 h-4 text-blue-600" />
           <div>
             <div className="text-xs text-gray-600">紫外線</div>
-            <div className="text-sm font-semibold text-gray-800">{weatherData.uvIndex}</div>
+            <div className="text-xs font-semibold text-gray-800">{weatherData.uvIndex}</div>
           </div>
         </div>
-
       </div>
 
       {/* Weather Warning */}
       {weatherData.warning && (
-        <div className="relative z-10 mt-4 p-3 bg-yellow-100 border border-yellow-300 rounded-xl">
+        <div className="relative z-10 mt-3 p-2 bg-yellow-100 border border-yellow-300 rounded-lg">
           <div className="flex items-center space-x-2">
-            <span className="text-yellow-600">⚠️</span>
+            <span className="text-yellow-600 text-sm">⚠️</span>
             <div>
-              <div className="text-yellow-800 font-medium text-sm">{weatherData.warning.type}</div>
+              <div className="text-yellow-800 font-medium text-xs">{weatherData.warning.type}</div>
               <div className="text-yellow-700 text-xs">{weatherData.warning.message}</div>
             </div>
           </div>

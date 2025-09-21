@@ -234,3 +234,21 @@ class WeatherDatabase:
             raise e
         finally:
             session.close()
+    
+    def clear_all_weather_data(self) -> int:
+        """Clear all weather data from database"""
+        session = self.get_session()
+        try:
+            # Count records before deletion
+            count = session.query(WeatherForecast).count()
+            
+            # Delete all weather forecast records
+            session.query(WeatherForecast).delete()
+            session.commit()
+            
+            return count
+        except Exception as e:
+            session.rollback()
+            raise e
+        finally:
+            session.close()

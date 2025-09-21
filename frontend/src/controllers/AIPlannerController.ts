@@ -53,6 +53,8 @@ export interface AIPlannerState {
 export class AIPlannerController {
   private state: AIPlannerState;
   private listeners: Array<(state: AIPlannerState) => void> = [];
+  private weatherCache: Map<string, { data: WeatherData; timestamp: number }> = new Map();
+  private readonly CACHE_DURATION = 30 * 60 * 1000; // 30 minutes
 
   constructor() {
     // Get today's date in YYYY-MM-DD format
@@ -136,42 +138,76 @@ export class AIPlannerController {
     await this.fetchPlannedEvents();
   }
 
-  // Weather data fetching
-  async fetchWeatherData(): Promise<void> {
+  // Weather data fetching with caching
+  async fetchWeatherData(forceRefresh: boolean = false): Promise<void> {
+    const currentDate = this.getCurrentDate();
+    const cacheKey = `weather_${currentDate}`;
+    
+    // Check cache first (unless force refresh)
+    if (!forceRefresh && this.weatherCache.has(cacheKey)) {
+      const cached = this.weatherCache.get(cacheKey)!;
+      const now = Date.now();
+      
+      // Check if cache is still valid (within 30 minutes)
+      if (now - cached.timestamp < this.CACHE_DURATION) {
+        console.log('🌤️ Using cached weather data for', currentDate);
+        this.setState({ weatherData: cached.data });
+        return;
+      } else {
+        // Cache expired, remove it
+        this.weatherCache.delete(cacheKey);
+      }
+    }
+
+    console.log('🌤️ Fetching fresh weather data for', currentDate);
     this.setState({ isWeatherLoading: true, weatherError: null });
 
     try {
-      const [currentResponse, warningsResponse] = await Promise.all([
-        fetch('/api/v1/weather/current?location=Hong Kong&include_warnings=true'),
-        fetch('/api/v1/weather/warnings')
+      const weatherUrl = `/api/v1/weather/date/${currentDate}?location=Hong Kong`;
+      const warningsUrl = '/api/v1/weather/warnings';
+      console.log('🔗 Weather URL:', weatherUrl);
+      
+      const [weatherResponse, warningsResponse] = await Promise.all([
+        fetch(weatherUrl),
+        fetch(warningsUrl)
       ]);
 
-      if (!currentResponse.ok || !warningsResponse.ok) {
-        throw new Error('Failed to fetch weather data');
+      console.log('📡 Weather response status:', weatherResponse.status);
+      console.log('📡 Warnings response status:', warningsResponse.status);
+
+      if (!weatherResponse.ok || !warningsResponse.ok) {
+        throw new Error(`Failed to fetch weather data: ${weatherResponse.status} ${warningsResponse.status}`);
       }
 
-      const currentData = await currentResponse.json();
+      const weatherData = await weatherResponse.json();
       const warningsData = await warningsResponse.json();
 
       // Parse the FlaskResponse.success structure
-      const currentWeather = currentData.success?.data || currentData;
-      const warnings = warningsData.success?.data?.warnings || [];
+      const weather = weatherData.success ? weatherData.data : weatherData;
+      const warnings = warningsData.success ? warningsData.data.warnings : [];
 
-      const weatherData: WeatherData = {
-        temperature: currentWeather.temperature || 0,
-        condition: currentWeather.condition || 'Unknown',
-        humidity: currentWeather.humidity || 0,
-        windSpeed: currentWeather.wind_speed || 0,
-        uvIndex: currentWeather.uv_index || 0,
+      const weatherInfo: WeatherData = {
+        temperature: weather.temperature || 0,
+        condition: weather.condition || 'Unknown',
+        humidity: weather.humidity || 0,
+        windSpeed: weather.wind_speed || 0,
+        uvIndex: weather.uv_index || 0,
         warning: warnings && warnings.length > 0 ? {
           type: warnings[0].type || 'Warning',
           message: warnings[0].message || 'Weather warning'
         } : undefined
       };
 
-      this.setState({ weatherData });
+      // Cache the weather data
+      this.weatherCache.set(cacheKey, {
+        data: weatherInfo,
+        timestamp: Date.now()
+      });
+
+      console.log('✅ Weather data cached for', currentDate);
+      this.setState({ weatherData: weatherInfo });
     } catch (error) {
-      console.error('Weather fetch error:', error);
+      console.error('❌ Weather fetch error:', error);
       this.setState({ 
         weatherError: error instanceof Error ? error.message : 'Failed to fetch weather data' 
       });
@@ -467,7 +503,14 @@ export class AIPlannerController {
   setCurrentDay(day: number): void {
     if (day >= 1 && day <= this.state.totalDays) {
       this.setState({ currentDay: day });
+      // Fetch weather data for the new day (will use cache if available)
+      this.fetchWeatherData();
     }
+  }
+
+  // Force refresh weather data (bypasses cache)
+  refreshWeatherData(): void {
+    this.fetchWeatherData(true);
   }
 
   getCurrentDate(): string {

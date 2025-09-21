@@ -33,7 +33,24 @@ class HongKongWeatherService:
             response = requests.get(url, timeout=30)
             response.raise_for_status()
             
+            # Debug: Log response content type and first 200 chars
+            logger.info(f"Weather API response content-type: {response.headers.get('content-type', 'unknown')}")
+            logger.info(f"Weather API response length: {len(response.text)}")
+            logger.info(f"Weather API response preview: {response.text[:200]}...")
+            
+            # Check if response is JSON
+            content_type = response.headers.get('content-type', '').lower()
+            if 'application/json' not in content_type:
+                logger.warning(f"Unexpected content type: {content_type}")
+                # Try to parse as JSON anyway
+                
             data = response.json()
+            
+            # Validate that data is a dictionary
+            if not isinstance(data, dict):
+                logger.error(f"API returned non-dict data: {type(data)} - {str(data)[:200]}")
+                raise Exception(f"Weather API returned invalid data type: {type(data)}")
+                
             return data
             
         except requests.exceptions.RequestException as e:
@@ -41,6 +58,7 @@ class HongKongWeatherService:
             raise Exception(f"Weather API request failed: {str(e)}")
         except json.JSONDecodeError as e:
             logger.error(f"Failed to parse weather data JSON: {e}")
+            logger.error(f"Response text: {response.text[:500]}")
             raise Exception(f"Weather API response parsing failed: {str(e)}")
         except Exception as e:
             logger.error(f"Unexpected error fetching weather data: {e}")
@@ -53,7 +71,20 @@ class HongKongWeatherService:
             # Extract current weather information
             temperature_data = raw_data.get('temperature', {}).get('data', [])
             humidity_data = raw_data.get('humidity', {}).get('data', [])
-            uv_data = raw_data.get('uvindex', {}).get('data', [])
+            
+            # Handle uvindex - it can be empty string or object with data
+            uv_data = []
+            uvindex_raw = raw_data.get('uvindex', '')
+            if isinstance(uvindex_raw, dict) and 'data' in uvindex_raw:
+                uv_data = uvindex_raw.get('data', [])
+            elif isinstance(uvindex_raw, str) and uvindex_raw.strip():
+                # If it's a string, try to parse it as a number
+                try:
+                    uv_value = float(uvindex_raw)
+                    uv_data = [{'value': uv_value}]
+                except (ValueError, TypeError):
+                    uv_data = []
+            
             icon_data = raw_data.get('icon', [])
             update_time = raw_data.get('updateTime', '')
             
@@ -189,7 +220,11 @@ class HongKongWeatherService:
                         temp_avg = (temp_min + temp_max) / 2
                     
                     # Parse weather condition
-                    weather_condition = day_data.get('forecastDesc', 'Unknown')
+                    weather_condition = day_data.get('forecastWeather', 'Unknown')
+                    # Truncate to fit database column (100 chars max)
+                    if len(weather_condition) > 100:
+                        weather_condition = weather_condition[:97] + '...'
+                    logger.info(f"Weather condition for {forecast_date}: {weather_condition}")
                     
                     # Parse humidity (if available)
                     humidity_data = day_data.get('forecastMinrh', {}).get('value', 'N/A')
@@ -207,19 +242,23 @@ class HongKongWeatherService:
                     wind_speed = None
                     wind_direction = None
                     if wind_data and wind_data != 'N/A':
-                        # Extract wind speed and direction from string like "Force 4, East"
-                        parts = wind_data.split(',')
-                        if len(parts) >= 2:
-                            wind_direction = parts[1].strip()
-                            
-                            # Convert Force to approximate km/h
-                            force_match = parts[0].strip().split()
-                            if len(force_match) >= 2 and force_match[0] == 'Force':
-                                try:
-                                    force = int(force_match[1])
-                                    wind_speed = force * 5  # Approximate conversion
-                                except ValueError:
-                                    pass
+                        # Extract wind speed and direction from string like "East force 4, occasionally force 5"
+                        # Look for "force X" pattern
+                        import re
+                        force_match = re.search(r'force\s+(\d+)', wind_data.lower())
+                        if force_match:
+                            try:
+                                force = int(force_match.group(1))
+                                wind_speed = force * 5  # Approximate conversion: Force 1 = 5 km/h
+                            except ValueError:
+                                pass
+                        
+                        # Extract direction (usually at the beginning)
+                        direction_match = re.search(r'^([A-Za-z\s]+?)(?:\s+force|\s+to|\s+occasionally)', wind_data)
+                        if direction_match:
+                            wind_direction = direction_match.group(1).strip()
+                        
+                        logger.info(f"Wind data for {forecast_date}: '{wind_data}' -> speed: {wind_speed}, direction: {wind_direction}")
                     
                     # Parse precipitation probability
                     precip_data = day_data.get('forecastPcp', 'N/A')
@@ -332,31 +371,117 @@ class HongKongWeatherService:
                 logger.info(f"Using cached current weather data from {recent_weather.created_at}")
                 return recent_weather
             
-            # If no recent data, fetch from API
+            # If no recent data, try to fetch from API
             logger.info("Fetching fresh current weather data from API")
-            raw_data = self.fetch_weather_data("rhrread")
+            try:
+                raw_data = self.fetch_weather_data("rhrread")
+                
+                # Parse current weather data
+                current_weather = self.parse_current_weather_data(raw_data, location)
+                
+                if current_weather:
+                    # Store in database for caching
+                    self.db.save_current_weather(current_weather)
+                    logger.info("Current weather data cached in database")
+                    return current_weather
+                else:
+                    logger.warning("Failed to parse current weather data from API")
+                    
+            except Exception as api_error:
+                logger.error(f"API fetch failed: {api_error}")
             
-            # Parse current weather data
-            current_weather = self.parse_current_weather_data(raw_data, location)
+            # Fallback 1: Try to get any weather data from today (even if older)
+            logger.info("Trying fallback: getting today's weather data from database")
+            today_weather = self.db.get_weather_forecast(date.today(), location)
+            if today_weather:
+                logger.info("Using today's weather data as fallback")
+                return today_weather
             
-            if current_weather:
-                # Store in database for caching
-                self.db.save_current_weather(current_weather)
-                logger.info("Current weather data cached in database")
+            # Fallback 2: Try to get forecast data for today
+            logger.info("Trying fallback: getting today's forecast data")
+            today = date.today()
+            forecast_weather = self.get_weather_forecast(today, location)
+            if forecast_weather:
+                logger.info("Using today's forecast data as fallback")
+                return forecast_weather
             
-            return current_weather
+            logger.error("All weather data sources failed")
+            return None
             
         except Exception as e:
             logger.error(f"Failed to get current weather: {e}")
-            # Fallback to today's forecast if available
-            today = date.today()
-            return self.get_weather_forecast(today, location)
+            return None
     
     def get_week_forecast(self, location: str = "Hong Kong") -> List[WeatherForecast]:
         """Get 9-day weather forecast"""
         today = date.today()
         end_date = today + timedelta(days=8)  # 9 days total (0-8)
         return self.get_weather_forecasts(today, end_date, location)
+    
+    def get_weather_for_date(self, target_date: date, location: str = "Hong Kong") -> Optional[WeatherForecast]:
+        """Get weather for a specific date"""
+        try:
+            # If it's today, use current weather API
+            if target_date == date.today():
+                logger.info(f"Getting current weather for today: {target_date}")
+                current_weather = self.get_current_weather(location)
+                if current_weather:
+                    # Convert WeatherForecast object to dictionary
+                    weather_dict = {
+                        'forecast_date': target_date,
+                        'location': location,
+                        'temperature_min': current_weather.temperature_min,
+                        'temperature_max': current_weather.temperature_max,
+                        'temperature_avg': current_weather.temperature_avg,
+                        'humidity_min': current_weather.humidity_min,
+                        'humidity_max': current_weather.humidity_max,
+                        'humidity_avg': current_weather.humidity_avg,
+                        'weather_condition': current_weather.weather_condition,
+                        'weather_description': current_weather.weather_description,
+                        'wind_speed': current_weather.wind_speed,
+                        'wind_direction': current_weather.wind_direction,
+                        'precipitation_probability': current_weather.precipitation_probability,
+                        'uv_index': current_weather.uv_index,
+                        'visibility': current_weather.visibility,
+                        'pressure': current_weather.pressure,
+                        'raw_data': {},
+                        'created_at': current_weather.created_at,
+                        'updated_at': current_weather.updated_at
+                    }
+                    return weather_dict
+                else:
+                    logger.warning(f"No current weather data available for {target_date}")
+                    return None
+            
+            # For future dates, use forecast API
+            logger.info(f"Fetching fresh forecast data for {target_date}")
+            raw_data = self.fetch_weather_data("fnd")
+            
+            # Parse forecast data and find the target date
+            forecasts = self.parse_weather_data(raw_data)
+            
+            # Find the forecast for the target date
+            for forecast in forecasts:
+                if forecast['forecast_date'] == target_date:
+                    # Estimate UV based on weather condition for future dates
+                    weather_condition = forecast.get('weather_condition', '').lower()
+                    if 'sunny' in weather_condition or 'fine' in weather_condition:
+                        forecast['uv_index'] = 8
+                    elif 'cloudy' in weather_condition or 'overcast' in weather_condition:
+                        forecast['uv_index'] = 3
+                    else:
+                        forecast['uv_index'] = 5
+                    
+                    # Save to database for caching
+                    self.db.save_weather_forecast(forecast)
+                    return forecast
+            
+            logger.warning(f"No weather data found for {target_date}")
+            return None
+            
+        except Exception as e:
+            logger.error(f"Failed to get weather for date {target_date}: {e}")
+            return None
     
     
     def get_weather_summary(self, location: str = "Hong Kong") -> str:

@@ -19,6 +19,7 @@ export const useAIPlannerController = () => {
     state,
     actions: {
       fetchWeatherData: () => controller.fetchWeatherData(),
+      refreshWeatherData: () => controller.refreshWeatherData(),
       openEventModal: () => controller.openEventModal(),
       closeEventModal: () => controller.closeEventModal(),
       addEvent: (eventData: any) => controller.addEvent(eventData),

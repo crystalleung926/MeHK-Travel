@@ -49,7 +49,7 @@ const AIPlannerPage: React.FC = () => {
               onOpenEventModal={actions.openEventModal}
               onEditEvent={actions.editEvent}
               onDeleteEvent={actions.deleteEvent}
-              onFetchWeatherData={actions.fetchWeatherData}
+              onFetchWeatherData={actions.refreshWeatherData}
               onGetCurrentDate={actions.getCurrentDate}
               onGetEventsForCurrentDay={actions.getEventsForCurrentDay}
               onGetWeatherIcon={actions.getWeatherIcon}
@@ -137,7 +137,7 @@ const AIPlannerPage: React.FC = () => {
               onOpenEventModal={actions.openEventModal}
               onEditEvent={actions.editEvent}
               onDeleteEvent={actions.deleteEvent}
-              onFetchWeatherData={actions.fetchWeatherData}
+              onFetchWeatherData={actions.refreshWeatherData}
               onGetCurrentDate={actions.getCurrentDate}
               onGetEventsForCurrentDay={actions.getEventsForCurrentDay}
               onGetWeatherIcon={actions.getWeatherIcon}

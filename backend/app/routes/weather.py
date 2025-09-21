@@ -1,4 +1,5 @@
 from flask import Blueprint, request, current_app
+from datetime import datetime
 from app.services.weather_service import HongKongWeatherService
 from app.models.response import FlaskResponse
 import logging
@@ -113,6 +114,104 @@ def get_critical_warnings():
         current_app.logger.error(f"Get critical warnings error: {e}")
         return FlaskResponse.internal_error(f"Failed to get critical warnings: {str(e)}")
 
+@weather_bp.route('/date/<string:date_str>', methods=['GET'])
+def get_weather_by_date(date_str):
+    """Get weather for a specific date"""
+    try:
+        from datetime import datetime
+        
+        # Parse date string (expecting YYYY-MM-DD format)
+        target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+        location = request.args.get('location', 'Hong Kong')
+        
+        current_app.logger.info(f"Getting weather for {target_date} in {location}")
+        
+        # Get weather for the specific date
+        weather = weather_service.get_weather_for_date(target_date, location)
+        
+        if not weather:
+            return FlaskResponse.error("Weather data not available for this date", 404)
+        
+        # Format weather data for frontend
+        weather_data = {
+            "location": location,
+            "date": target_date.isoformat(),
+            "temperature": weather.get('temperature_avg') or weather.get('temperature_max') or 0,
+            "condition": weather.get('weather_condition') or "Unknown",
+            "humidity": weather.get('humidity_avg') or 0,
+            "wind_speed": weather.get('wind_speed') or 0,
+            "uv_index": weather.get('uv_index') or 0,
+            "temperature_min": weather.get('temperature_min'),
+            "temperature_max": weather.get('temperature_max'),
+            "precipitation_probability": weather.get('precipitation_probability'),
+            "timestamp": weather.get('created_at').isoformat() if weather.get('created_at') else None
+        }
+        
+        return FlaskResponse.success(
+            data=weather_data,
+            message=f"Weather for {target_date} retrieved successfully"
+        )
+        
+    except ValueError:
+        return FlaskResponse.error("Invalid date format. Use YYYY-MM-DD", 400)
+    except Exception as e:
+        current_app.logger.error(f"Get weather by date error: {e}")
+        return FlaskResponse.internal_error(f"Failed to get weather for date: {str(e)}")
+
+@weather_bp.route('/force-update', methods=['POST'])
+def force_update_weather():
+    """Force update all weather data from APIs"""
+    try:
+        current_app.logger.info("Force updating weather data...")
+        
+        # Update current weather
+        current_weather = weather_service.get_current_weather("Hong Kong")
+        current_updated = current_weather is not None
+        
+        # Update forecast data
+        forecast_data = weather_service.get_week_forecast("Hong Kong")
+        forecast_updated = len(forecast_data) > 0
+        
+        # Update warnings
+        warnings = weather_service.get_critical_warnings()
+        warnings_updated = warnings is not None
+        
+        return FlaskResponse.success(
+            data={
+                "current_weather_updated": current_updated,
+                "forecast_updated": forecast_updated,
+                "warnings_updated": warnings_updated,
+                "forecast_count": len(forecast_data) if forecast_data else 0,
+                "timestamp": datetime.now().isoformat()
+            },
+            message="Weather data force update completed"
+        )
+        
+    except Exception as e:
+        current_app.logger.error(f"Weather force update error: {e}")
+        return FlaskResponse.internal_error(f"Weather force update failed: {str(e)}")
+
+@weather_bp.route('/clear-cache', methods=['DELETE'])
+def clear_weather_cache():
+    """Clear all cached weather data from database"""
+    try:
+        current_app.logger.info("Clearing weather cache...")
+        
+        # Clear all weather data from database
+        cleared_count = weather_service.db.clear_all_weather_data()
+        
+        return FlaskResponse.success(
+            data={
+                "cleared_records": cleared_count,
+                "timestamp": datetime.now().isoformat()
+            },
+            message="Weather cache cleared successfully"
+        )
+        
+    except Exception as e:
+        current_app.logger.error(f"Weather cache clear error: {e}")
+        return FlaskResponse.internal_error(f"Weather cache clear failed: {str(e)}")
+
 @weather_bp.route('/health', methods=['GET'])
 def health_check():
     """Health check for weather service"""
@@ -127,7 +226,10 @@ def health_check():
                 "api_endpoints": [
                     "/api/v1/weather/current",
                     "/api/v1/weather/forecast",
-                    "/api/v1/weather/warnings"
+                    "/api/v1/weather/warnings",
+                    "/api/v1/weather/date/<date>",
+                    "/api/v1/weather/force-update",
+                    "/api/v1/weather/clear-cache"
                 ]
             },
             message="Weather service is healthy"

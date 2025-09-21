@@ -102,13 +102,14 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
     if (!isDraggingRef.current) return;
     
     const deltaY = clientY - startYRef.current;
+    currentYRef.current = clientY;
     
-    // Only allow downward dragging
-    if (deltaY > 0) {
-      currentYRef.current = clientY;
-      if (sheetRef.current) {
-        sheetRef.current.style.transform = `translateY(${Math.min(deltaY, 100)}px)`;
-      }
+    // Allow both upward and downward dragging, but limit the range
+    if (sheetRef.current) {
+      const maxDownward = 100; // Maximum downward drag
+      const maxUpward = -50;   // Maximum upward drag (slight upward movement)
+      const clampedDeltaY = Math.max(maxUpward, Math.min(deltaY, maxDownward));
+      sheetRef.current.style.transform = `translateY(${clampedDeltaY}px)`;
     }
   };
 
@@ -117,13 +118,20 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
     
     const deltaY = currentYRef.current - startYRef.current;
     
-    // If dragged down more than 30px, close the sheet (reduced threshold for better UX)
-    if (deltaY > 30) {
+    // If dragged down more than 50px, close the sheet
+    if (deltaY > 50) {
       onClose();
     } else {
-      // Reset position
+      // Reset position with smooth animation
       if (sheetRef.current) {
+        sheetRef.current.style.transition = 'transform 0.3s ease-out';
         sheetRef.current.style.transform = 'translateY(0)';
+        // Remove transition after animation completes
+        setTimeout(() => {
+          if (sheetRef.current) {
+            sheetRef.current.style.transition = '';
+          }
+        }, 300);
       }
     }
     
@@ -187,14 +195,18 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
     >
       {/* Bottom Sheet Handle - Draggable */}
       <div 
-        className="flex justify-center py-3 cursor-grab active:cursor-grabbing select-none hover:bg-gray-50 transition-colors"
+        className={`flex justify-center py-3 cursor-grab active:cursor-grabbing select-none transition-colors ${
+          isDragging ? 'bg-gray-100' : 'hover:bg-gray-50'
+        }`}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onMouseDown={handleMouseDown}
         onClick={handleClick}
       >
-        <div className="w-12 h-1 bg-gray-400 rounded-full"></div>
+        <div className={`w-12 h-1 rounded-full transition-colors ${
+          isDragging ? 'bg-gray-600' : 'bg-gray-400'
+        }`}></div>
       </div>
 
       {/* Bottom Sheet Content */}
