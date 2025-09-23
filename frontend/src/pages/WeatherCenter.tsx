@@ -135,7 +135,7 @@ const WeatherCenter: React.FC = () => {
       if (subtype === 'TC8SE') return 'https://www.hko.gov.hk/tc/wxinfo/dailywx/images/tc8se.gif';
       if (subtype === 'TC8SW') return 'https://www.hko.gov.hk/tc/wxinfo/dailywx/images/tc8sw.gif';
       if (subtype === 'TC8NW') return 'https://www.hko.gov.hk/tc/wxinfo/dailywx/images/tc8nw.gif';
-      if (subtype === 'TC9') return 'https://www.hko.gov.hk/tc/wxinfo/dailywx/images/tc19.gif';
+      if (subtype === 'TC9') return 'https://www.hko.gov.hk/tc/wxinfo/dailywx/images/tc9.gif';
       if (subtype === 'TC10') return 'https://www.hko.gov.hk/tc/wxinfo/dailywx/images/tc10.gif';
     }
     if (c.includes('WTMW')) return 'https://www.hko.gov.hk/tc/wxinfo/dailywx/images/tsunami-warn.gif';
@@ -144,38 +144,18 @@ const WeatherCenter: React.FC = () => {
     return '⚠️';
   }
 
-  const codeToWarningText = (code: string, subtype: string): string => {
+  const codeToWarningText = (code: string, name:string, type: string): string => {
     if(!code) return '❓';
     const c = code;
-    if (c.includes('WFIRE')){
-      if (subtype === 'WFIREY') return '黃色火災危險警告';
-      if (subtype === 'WFIRER') return '紅色火災危險警告';
+    if (c.includes('WFIRE') || c.includes('WRAIN')){
+      return type + name;
     }
-    if (c.includes('WFROST')) return '霜凍警告';
-    if (c.includes('WHOT')) return '酷熱天氣警告';
-    if (c.includes('WCOLD')) return '寒冷天氣警告';
-    if (c.includes('WMSGNL')) return '強烈季候風信號';
-    if (c.includes('WRAIN')){
-      if (subtype === 'WRAINA') return '黃色暴雨警告信號';
-      if (subtype === 'WRAINR') return '紅色暴雨警告信號';
-      if (subtype === 'WRAINB') return '黑色暴雨警告信號';
+    else if(c.includes('WTCSGNL')){
+      return type;
     }
-    if (c.includes('WFNTSA')) return '新界北部水浸特別報告';
-    if (c.includes('WL')) return '山泥傾瀉警告';
-    if (c.includes('WTCSGNL')){
-      if (subtype === 'TC1') return '一號戒備信號';
-      if (subtype === 'TC3') return '三號強風信號';
-      if (subtype === 'TC8NE') return '八號東北烈風或暴風信號';
-      if (subtype === 'TC8SE') return '八號東南烈風或暴風信號';
-      if (subtype === 'TC8SW') return '八號西南烈風或暴風信號';
-      if (subtype === 'TC8NW') return '八號西北烈風或暴風信號';
-      if (subtype === 'TC9') return '九號烈風或暴風風力增強信號';
-      if (subtype === 'TC10') return '十號颶風信號';
+    else{
+      return name;
     }
-    if (c.includes('WTMW')) return '海嘯警告';
-    if (c.includes('WTS')) return '雷暴警告';
-
-    return '⚠️';
   }
 
   const codeToLevel = (code: string, subtype: string): string => {
@@ -219,7 +199,7 @@ const WeatherCenter: React.FC = () => {
 
       try {
         const weatherUrl = `/api/v1/weather/current?location=Hong Kong`;
-        const warningsUrl = '/api/v1/weather/warnings';
+        const warningsUrl = '/api/v1/weather/warnings?lang=tc';
         const forecastUrl = '/api/v1/weather/forecast?location=Hong Kong'; 
 
         console.log('🔗 Weather URL:', weatherUrl);
@@ -311,7 +291,7 @@ const WeatherCenter: React.FC = () => {
           (warnings && warnings.length > 0)? warnings.map((w: any) => ({
                 type: w.type ?? w.code ?? 'warning',
                 level: codeToLevel(w.code ?? w.type ?? '', w.subtype ?? ''),
-                title: codeToWarningText(w.code ?? w.type ?? '', w.subtype ?? ''),
+                title: codeToWarningText(w.code, w.name, w.type),
                 message: w.details[2] ?? 'Weather warning',
                 icon: codeToWarningIcon(w.code ?? w.type ?? '', w.subtype ?? '')
           })): []
