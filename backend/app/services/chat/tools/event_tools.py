@@ -46,7 +46,7 @@ def search_hk_events_tool(query: str = "香港活動", event_type: str = "all", 
             
             web_result = web_search_tool.invoke({
                 "query": web_query, 
-                "max_results": 10, 
+                "max_results": 5, 
                 "search_type": "events"
             })
             web_data = json.loads(web_result)
@@ -154,7 +154,7 @@ def search_events_by_description_tool(description: str, top_k: int = 5) -> str:
             
             web_result = web_search_tool.invoke({
                 "query": web_query, 
-                "max_results": top_k, 
+                "max_results": min(top_k, 5), 
                 "search_type": "events"
             })
             web_data = json.loads(web_result)
@@ -226,40 +226,159 @@ def search_events_by_description_tool(description: str, top_k: int = 5) -> str:
 
 
 @tool
-def select_event_tool(events: str) -> str:
-    """Present events to user and wait for their selection using human-in-the-loop
+def select_event_tool(events_json: str, selection_criteria: str = "") -> str:
+    """Present events to user and allow them to select specific events
     
     Args:
-        events: Formatted string of events to present to user
+        events_json: JSON string containing list of events from search results
+        selection_criteria: Optional criteria to help filter events (e.g., "budget under 100", "family friendly")
     
     Returns:
-        Selected event details
+        JSON string with selected events and user interaction prompt
     """
-    logger.info(f"🔧 Executing select_event_tool with events: {events[:100]}...")
+    logger.info(f"🔧 Executing select_event_tool with {len(events_json)} characters of events data")
     
-    # Parse the events string to extract event information
-    # The events string should contain formatted event details
     try:
-        # For now, we'll return a message indicating that events were presented
-        # In a real implementation, this would integrate with a UI component
-        # that allows the user to select from the presented options
+        import json
         
-        # Extract the first event name from the formatted string if possible
-        lines = events.split('\n')
-        first_event = None
-        for line in lines:
-            if line.strip().startswith('1. **') and '**' in line:
-                # Extract event name from format like "1. **Event Name**"
-                event_name = line.split('**')[1] if '**' in line else None
-                if event_name:
-                    first_event = event_name.strip()
-                    break
+        # Parse the events JSON
+        events_data = json.loads(events_json)
+        events = events_data.get("events", [])
         
-        if first_event:
-            return f"Events presented to user. First option: {first_event}"
-        else:
-            return "Events presented to user for selection"
-            
+        if not events:
+            return json.dumps({
+                "success": False,
+                "message": "No events available for selection",
+                "selected_events": []
+            }, ensure_ascii=False, indent=2)
+        
+        # Create selection interface
+        selection_prompt = f"🎯 **Event Selection Required**\n\n"
+        selection_prompt += f"Found {len(events)} events. Please select which ones you'd like to add to your itinerary:\n\n"
+        
+        for i, event in enumerate(events, 1):
+            selection_prompt += f"**{i}. {event.get('event_name', 'Unknown Event')}**\n"
+            selection_prompt += f"   📅 Date: {event.get('date_start', 'TBD')}\n"
+            selection_prompt += f"   📍 Location: {event.get('location', 'Hong Kong')}\n"
+            selection_prompt += f"   💰 Price: {event.get('price', 'Free')}\n"
+            selection_prompt += f"   📝 Description: {event.get('description', 'No description')[:100]}...\n\n"
+        
+        selection_prompt += f"**Instructions:**\n"
+        selection_prompt += f"- Reply with the numbers of events you want (e.g., '1,3,5' or 'all')\n"
+        selection_prompt += f"- Say 'none' if you don't want any of these events\n"
+        if selection_criteria:
+            selection_prompt += f"- Consider: {selection_criteria}\n"
+        
+        # Return the selection prompt and available events
+        result = {
+            "success": True,
+            "requires_user_selection": True,
+            "selection_prompt": selection_prompt,
+            "available_events": events,
+            "total_events": len(events),
+            "selection_criteria": selection_criteria,
+            "message": f"Please select from {len(events)} available events"
+        }
+        
+        logger.info(f"✅ Event selection tool ready. {len(events)} events available for user selection")
+        return json.dumps(result, ensure_ascii=False, indent=2)
+        
+    except json.JSONDecodeError:
+        logger.error("❌ Invalid JSON in events data")
+        return json.dumps({
+            "success": False,
+            "error": "Invalid events data format",
+            "message": "Unable to parse events for selection"
+        }, ensure_ascii=False, indent=2)
+        
     except Exception as e:
-        logger.error(f"Error in select_event_tool: {e}")
-        return "Events presented to user for selection"
+        logger.error(f"❌ Error in select_event_tool: {str(e)}")
+        return json.dumps({
+            "success": False,
+            "error": str(e),
+            "message": "Error presenting events for selection"
+        }, ensure_ascii=False, indent=2)
+
+
+@tool
+def process_event_selection(events_json: str, user_selection: str) -> str:
+    """Process user's event selection and return selected events
+    
+    Args:
+        events_json: JSON string containing available events
+        user_selection: User's selection (e.g., "1,3,5", "all", "none")
+    
+    Returns:
+        JSON string with selected events ready to add to itinerary
+    """
+    logger.info(f"🔧 Processing event selection: {user_selection}")
+    
+    try:
+        import json
+        
+        # Parse the events JSON
+        events_data = json.loads(events_json)
+        events = events_data.get("events", [])
+        
+        if not events:
+            return json.dumps({
+                "success": False,
+                "message": "No events available for selection",
+                "selected_events": []
+            }, ensure_ascii=False, indent=2)
+        
+        selected_events = []
+        user_selection = user_selection.strip().lower()
+        
+        if user_selection == "none":
+            selected_events = []
+        elif user_selection == "all":
+            selected_events = events
+        else:
+            # Parse comma-separated numbers
+            try:
+                selection_numbers = [int(x.strip()) for x in user_selection.split(",") if x.strip().isdigit()]
+                for num in selection_numbers:
+                    if 1 <= num <= len(events):
+                        selected_events.append(events[num - 1])  # Convert to 0-based index
+            except ValueError:
+                return json.dumps({
+                    "success": False,
+                    "error": "Invalid selection format",
+                    "message": "Please use numbers separated by commas (e.g., '1,3,5') or 'all' or 'none'",
+                    "selected_events": []
+                }, ensure_ascii=False, indent=2)
+        
+        # Prepare selected events for itinerary
+        result = {
+            "success": True,
+            "selected_events": selected_events,
+            "total_selected": len(selected_events),
+            "message": f"Successfully selected {len(selected_events)} events for your itinerary"
+        }
+        
+        if selected_events:
+            result["ready_to_add"] = True
+            result["summary"] = f"Selected events: {', '.join([event.get('event_name', 'Unknown') for event in selected_events])}"
+        else:
+            result["ready_to_add"] = False
+            result["summary"] = "No events selected"
+        
+        logger.info(f"✅ Processed selection: {len(selected_events)} events selected")
+        return json.dumps(result, ensure_ascii=False, indent=2)
+        
+    except json.JSONDecodeError:
+        logger.error("❌ Invalid JSON in events data")
+        return json.dumps({
+            "success": False,
+            "error": "Invalid events data format",
+            "message": "Unable to parse events for selection"
+        }, ensure_ascii=False, indent=2)
+        
+    except Exception as e:
+        logger.error(f"❌ Error processing event selection: {str(e)}")
+        return json.dumps({
+            "success": False,
+            "error": str(e),
+            "message": "Error processing your selection"
+        }, ensure_ascii=False, indent=2)

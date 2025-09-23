@@ -315,7 +315,7 @@ _web_search = LangChainWebSearch()
 
 
 @tool
-def web_search_tool(query: str, max_results: int = 5, search_type: str = "general") -> str:
+def web_search_tool(query: str, max_results: int = 3, search_type: str = "general") -> str:
     """Search the web for real-time information using Google Search via LangChain
     
     IMPORTANT: This tool is optimized for searching Hong Kong places and events.
@@ -348,7 +348,7 @@ def web_search_tool(query: str, max_results: int = 5, search_type: str = "genera
 
 
 @tool
-def simple_google_search(query: str, max_results: int = 5) -> str:
+def simple_google_search(query: str, max_results: int = 3) -> str:
     """Simple Google search using LangChain - returns raw text results
     
     Args:

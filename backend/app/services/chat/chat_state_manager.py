@@ -96,7 +96,7 @@ class ChatStateManager:
             return "voice_output"
         
         # Check if we have too many tool calls (prevent infinite loops)
-        if len(state.tool_results) >= 5:  # Limit to 5 tool executions
+        if len(state.tool_results) >= 10:  # Increased limit to 10 tool executions for complex workflows
             logger.warning(f"Too many tool calls ({len(state.tool_results)}), forcing final response")
             return "voice_output"
         

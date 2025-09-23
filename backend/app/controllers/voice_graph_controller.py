@@ -74,7 +74,7 @@ class VoiceGraphController:
                 initial_state, 
                 config={
                     "configurable": {"thread_id": _thread_id},
-                    "recursion_limit": 15  # Limit to 15 iterations to prevent infinite loops
+                    "recursion_limit": 100  # Increased limit for complex multi-tool workflows
                 },
                 stream_mode=["messages", "updates"]
             ):
@@ -85,12 +85,24 @@ class VoiceGraphController:
                     # Only process tokens from the llm_response node
                     if metadata.get("langgraph_node") == "llm_response":
                         if token.content:
-                                yield {
-                                    "type": "text",
-                                    "content": token.content,
-                                    "is_complete": False,
-                                    "metadata": {"conversation_id": _thread_id},
-                                }          
+                            yield {
+                                "type": "text",
+                                "content": token.content,
+                                "is_complete": False,
+                                "metadata": {"conversation_id": _thread_id},
+                            }
+                    
+                    # Handle tool call messages separately
+                    elif metadata.get("langgraph_node") == "tool_call":
+                        if hasattr(token, 'content') and token.content:
+                            # Send tool status as separate status update
+                            yield {
+                                "type": "status_update",
+                                "data": {
+                                    "status": f"🔧 {token.content}",
+                                    "conversation_id": _thread_id
+                                }
+                            }          
                 
                 # Handle completion detection and final state
                 elif stream_mode == "updates":

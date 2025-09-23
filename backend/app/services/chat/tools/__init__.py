@@ -9,7 +9,8 @@ in the chat system. Tools are organized by category for better maintainability.
 from .event_tools import (
     search_hk_events_tool,
     search_events_by_description_tool,
-    select_event_tool
+    select_event_tool,
+    process_event_selection
 )
 
 # Place-related tools
@@ -40,6 +41,19 @@ from .event_selection_tool import (
     create_itinerary_tool
 )
 
+# Event creation tools
+from .event_creation_tool import (
+    create_event_tool,
+    get_event_creation_form_tool,
+    create_event_interactive_tool
+)
+
+# Trip planning tools
+from .trip_planning_tool import (
+    create_multi_day_trip_plan,
+    get_hong_kong_attractions
+)
+
 # Configuration helpers
 from .google_search_config import (
     GoogleSearchConfig,
@@ -53,6 +67,7 @@ __all__ = [
     "search_hk_events_tool",
     "search_events_by_description_tool", 
     "select_event_tool",
+    "process_event_selection",
     
     # Place tools
     "search_places_tool",
@@ -72,6 +87,15 @@ __all__ = [
     "get_event_details_tool",
     "create_itinerary_tool",
     
+    # Event creation tools
+    "create_event_tool",
+    "get_event_creation_form_tool",
+    "create_event_interactive_tool",
+    
+    # Trip planning tools
+    "create_multi_day_trip_plan",
+    "get_hong_kong_attractions",
+    
     # Configuration helpers
     "GoogleSearchConfig",
     "validate_google_search_setup",
@@ -83,11 +107,17 @@ TOOLS = {
     "search_hk_events_tool": search_hk_events_tool,
     "search_events_by_description_tool": search_events_by_description_tool,
     "select_event_tool": select_event_tool,
+    "process_event_selection": process_event_selection,
     "search_places_tool": search_places_tool,
     "get_weather_tool": get_weather_tool,
     "web_search_tool": web_search_tool,
     "generate_route_map_tool": generate_route_map_tool,
     "select_events_tool": select_events_tool,
     "get_event_details_tool": get_event_details_tool,
-    "create_itinerary_tool": create_itinerary_tool
+    "create_itinerary_tool": create_itinerary_tool,
+    "create_event_tool": create_event_tool,
+    "get_event_creation_form_tool": get_event_creation_form_tool,
+    "create_event_interactive_tool": create_event_interactive_tool,
+    "create_multi_day_trip_plan": create_multi_day_trip_plan,
+    "get_hong_kong_attractions": get_hong_kong_attractions
 }

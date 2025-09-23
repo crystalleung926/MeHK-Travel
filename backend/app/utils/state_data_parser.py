@@ -172,3 +172,4 @@ class StateDataParser:
             timestamp=datetime.now()
         )
 
+

@@ -25,12 +25,19 @@ class ToolCallNode:
             
             # Execute each tool call
             tool_results = []
-            for tool_call in state.tool_calls:
+            for i, tool_call in enumerate(state.tool_calls):
                 tool_name = tool_call.get("name")
                 tool_args = tool_call.get("args", {})
                 tool_id = tool_call.get("id")
                 
-                logger.info(f"Executing tool: {tool_name} with args: {tool_args}")
+                logger.info(f"Executing tool {i+1}/{len(state.tool_calls)}: {tool_name} with args: {tool_args}")
+                
+                # Create a status message for this tool execution
+                from langchain_core.messages import AIMessage
+                tool_status_message = AIMessage(
+                    content=f"🔧 Using {tool_name}...",
+                    tool_calls=[]
+                )
                 
                 # Get the tool from registry
                 logger.info(f"🔍 Looking for tool: '{tool_name}' in registry")
