@@ -15,7 +15,7 @@ class HongKongWeatherService:
         self.base_url = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php"
     
         
-    def fetch_weather_data(self, data_type: str = "fnd") -> Dict[str, Any]:
+    def fetch_weather_data(self, data_type: str = "fnd", lang:str="en") -> Dict[str, Any]:
         """Fetch weather data from Hong Kong Observatory API
         
         Args:
@@ -28,7 +28,7 @@ class HongKongWeatherService:
                 - swt: Special Weather Tips
         """
         try:
-            url = f"{self.base_url}?dataType={data_type}&lang=en"
+            url = f"{self.base_url}?dataType={data_type}&lang={lang}"
             
             response = requests.get(url, timeout=30)
             response.raise_for_status()
@@ -306,7 +306,7 @@ class HongKongWeatherService:
             logger.error(f"Failed to parse weather data: {e}")
             raise Exception(f"Weather data parsing failed: {str(e)}")
     
-    def update_weather_forecasts(self, force_update: bool = False) -> List[WeatherForecast]:
+    def update_weather_forecasts(self, force_update: bool = False, lang: str = "en") -> List[WeatherForecast]:
         """Fetch and update weather forecasts in database with smart caching"""
         try:
             # Check if we need to fetch new data
@@ -314,7 +314,7 @@ class HongKongWeatherService:
                 return self.get_week_forecast()
             
             # Fetch fresh data from API
-            raw_data = self.fetch_weather_data("fnd")
+            raw_data = self.fetch_weather_data("fnd", lang)
             
             # Parse the data
             forecasts_data = self.parse_weather_data(raw_data)
@@ -361,7 +361,7 @@ class HongKongWeatherService:
         """Get weather forecasts for date range"""
         return self.db.get_weather_forecasts(start_date, end_date, location)
     
-    def get_current_weather(self, location: str = "Hong Kong") -> Optional[WeatherForecast]:
+    def get_current_weather(self, location: str = "Hong Kong", lang: str = "en") -> Optional[WeatherForecast]:
         """Get current weather with smart caching"""
         try:
             # First, try to get recent data from database (within last 30 minutes)
@@ -374,7 +374,7 @@ class HongKongWeatherService:
             # If no recent data, try to fetch from API
             logger.info("Fetching fresh current weather data from API")
             try:
-                raw_data = self.fetch_weather_data("rhrread")
+                raw_data = self.fetch_weather_data("rhrread", lang)
                 
                 # Parse current weather data
                 current_weather = self.parse_current_weather_data(raw_data, location)
@@ -418,13 +418,13 @@ class HongKongWeatherService:
         end_date = today + timedelta(days=8)  # 9 days total (0-8)
         return self.get_weather_forecasts(today, end_date, location)
     
-    def get_weather_for_date(self, target_date: date, location: str = "Hong Kong") -> Optional[WeatherForecast]:
+    def get_weather_for_date(self, target_date: date, location: str = "Hong Kong", lang: str = "en") -> Optional[WeatherForecast]:
         """Get weather for a specific date"""
         try:
             # If it's today, use current weather API
             if target_date == date.today():
                 logger.info(f"Getting current weather for today: {target_date}")
-                current_weather = self.get_current_weather(location)
+                current_weather = self.get_current_weather(location, lang)
                 if current_weather:
                     # Convert WeatherForecast object to dictionary
                     weather_dict = {
@@ -455,7 +455,7 @@ class HongKongWeatherService:
             
             # For future dates, use forecast API
             logger.info(f"Fetching fresh forecast data for {target_date}")
-            raw_data = self.fetch_weather_data("fnd")
+            raw_data = self.fetch_weather_data("fnd", lang)
             
             # Parse forecast data and find the target date
             forecasts = self.parse_weather_data(raw_data)
@@ -484,14 +484,14 @@ class HongKongWeatherService:
             return None
     
     
-    def get_weather_summary(self, location: str = "Hong Kong") -> str:
+    def get_weather_summary(self, location: str = "Hong Kong", lang: str = "en") -> str:
         """Get comprehensive weather summary including 9-day forecast for AI responses"""
-        current_weather = self.get_current_weather(location)
+        current_weather = self.get_current_weather(location, lang)
         
         if not current_weather:
             try:
-                self.update_weather_forecasts()
-                current_weather = self.get_current_weather(location)
+                self.update_weather_forecasts(lang=lang)
+                current_weather = self.get_current_weather(location, lang)
             except Exception as e:
                 logger.warning(f"Failed to fetch weather data: {e}")
         
@@ -547,16 +547,16 @@ class HongKongWeatherService:
             summary += "📅 9-day forecast not available\n"
         
         # Check for critical warnings
-        warnings = self.get_critical_warnings()
+        warnings = self.get_critical_warnings(lang=lang)
         if warnings:
             summary += f"\n⚠️ **CRITICAL ALERTS:** {warnings}"
         
         return summary
     
-    def get_critical_warnings(self) -> str:
+    def get_critical_warnings(self, lang: str = "en") -> str:
         """Get critical weather warnings (typhoon, black rain, etc.)"""
         try:
-            warnings_data = self.fetch_weather_data("warnsum")
+            warnings_data = self.fetch_weather_data("warnsum", lang)
             
             if 'warningSummary' in warnings_data:
                 summary = warnings_data['warningSummary']
@@ -594,14 +594,14 @@ class HongKongWeatherService:
             logger.warning(f"Failed to fetch critical warnings: {e}")
             return ""
     
-    def get_weather_warnings(self) -> Dict[str, Any]:
+    def get_weather_warnings(self, lang: str = "en") -> Dict[str, Any]:
         """Get current weather warnings from Hong Kong Observatory API"""
         try:
             # Fetch warning summary data
-            warnsum_data = self.fetch_weather_data("warnsum")
+            warnsum_data = self.fetch_weather_data("warnsum", lang)
             
             # Fetch detailed warning information
-            warning_data = self.fetch_weather_data("warningInfo")
+            warning_data = self.fetch_weather_data("warningInfo", lang)
             
             # Parse warnings
             warnings = self.parse_weather_warnings(warnsum_data, warning_data)
@@ -683,7 +683,11 @@ class HongKongWeatherService:
                 "error": str(e)
             }
     
+
     def cleanup_old_data(self, days_to_keep: int = 30):
         """Clean up old weather data"""
         self.db.cleanup_old_data(days_to_keep)
+
+
+
     
