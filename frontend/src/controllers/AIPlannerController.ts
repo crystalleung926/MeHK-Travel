@@ -48,6 +48,7 @@ export interface AIPlannerState {
   isWeatherLoading: boolean;
   weatherError: string | null;
   isEventModalOpen: boolean;
+  chatStatus: string; // Current tool status or processing status
 }
 
 export class AIPlannerController {
@@ -88,7 +89,8 @@ export class AIPlannerController {
       isChatLoading: false,
       isWeatherLoading: false,
       weatherError: null,
-      isEventModalOpen: false
+      isEventModalOpen: false,
+      chatStatus: ''
     };
 
     this.initializeMobileDetection();
@@ -415,7 +417,8 @@ export class AIPlannerController {
                 throw new Error(data.message);
               }
               
-              if (data.content) {
+              // Handle different message types separately
+              if (data.type === 'text' && data.content) {
                 aiResponse += data.content;
                 
                 // Update the AI message with accumulated content
@@ -425,6 +428,21 @@ export class AIPlannerController {
                       ? { ...msg, content: aiResponse }
                       : msg
                   )
+                });
+              } else if (data.type === 'status_update' && data.data?.status) {
+                // Handle tool status messages as separate status updates
+                // Don't accumulate these in the main response
+                this.setState({ chatStatus: data.data.status });
+              } else if (data.type === 'complete_response' && data.response) {
+                // Handle complete response
+                aiResponse = data.response;
+                this.setState({
+                  chatMessages: this.state.chatMessages.map(msg => 
+                    msg.id === aiMessageId 
+                      ? { ...msg, content: aiResponse }
+                      : msg
+                  ),
+                  chatStatus: '' // Clear status when response is complete
                 });
               }
             } catch (parseError) {
@@ -449,7 +467,10 @@ export class AIPlannerController {
         chatMessages: [...this.state.chatMessages, errorMessage]
       });
     } finally {
-      this.setState({ isChatLoading: false });
+      this.setState({ 
+        isChatLoading: false,
+        chatStatus: '' // Clear status when loading finishes
+      });
     }
   }
 

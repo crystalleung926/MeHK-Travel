@@ -154,7 +154,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({
           </div>
           <div>
             <div className="text-3xl font-bold text-white drop-shadow-lg">
-              {weatherData.temperature}°
+              {weatherData.temperature.toFixed(1)}°
             </div>
             {/* <div className="text-sm text-white/90 font-medium drop-shadow-md">
               {weatherData.condition}
@@ -169,7 +169,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({
           <Wind className="w-4 h-4 text-blue-600" />
           <div>
             <div className="text-xs text-gray-600">風速</div>
-            <div className="text-xs font-semibold text-gray-800">{weatherData.windSpeed} km/h</div>
+            <div className="text-xs font-semibold text-gray-800">{weatherData.windSpeed.toFixed(0)} km/h</div>
           </div>
         </div>
 
@@ -177,7 +177,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({
           <Droplets className="w-4 h-4 text-blue-600" />
           <div>
             <div className="text-xs text-gray-600">濕度</div>
-            <div className="text-xs font-semibold text-gray-800">{weatherData.humidity}%</div>
+            <div className="text-xs font-semibold text-gray-800">{weatherData.humidity.toFixed(0)}%</div>
           </div>
         </div>
 
@@ -185,7 +185,7 @@ const WeatherCard: React.FC<WeatherCardProps> = ({
           <Eye className="w-4 h-4 text-blue-600" />
           <div>
             <div className="text-xs text-gray-600">紫外線</div>
-            <div className="text-xs font-semibold text-gray-800">{weatherData.uvIndex}</div>
+            <div className="text-xs font-semibold text-gray-800">{weatherData.uvIndex.toFixed(0)}</div>
           </div>
         </div>
       </div>

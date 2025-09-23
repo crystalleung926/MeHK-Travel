@@ -1,14 +1,32 @@
 import React from 'react';
-import { MessageCircle, ChevronUp, ChevronDown } from 'lucide-react';
+import { ChevronUp, ChevronDown, MessageCircle } from 'lucide-react';
 import { useAIPlannerController } from '../hooks/useAIPlannerController';
 import MapSection from '../components/MapSection';
 import EventsSection from '../components/EventsSection';
 import ChatSection from '../components/ChatSection';
 import MobileEventsSection from '../components/MobileEventsSection';
 import EventModal from '../components/EventModal';
+import DraggableChatButton from '../components/DraggableChatButton';
+import type { EventData } from '../components/EventCard';
 
 const AIPlannerPage: React.FC = () => {
   const { state, actions } = useAIPlannerController();
+
+  const mapEventToPlanned = (ev: EventData) => ({
+    name: ev.event_name,
+    description: ev.description || '',
+    location: ev.location,
+    startTime: ev.time_start || '10:00',
+    endTime: ev.time_end || '11:00',
+    price: ev.price,
+    event_type: ev.event_type,
+    url: ev.url,
+    image: '',
+    isFree: ev.price === 0,
+    isOutdoor: false,
+    isIndoor: true,
+    coordinates: ev.coordinates ? { x: ev.coordinates.x, y: ev.coordinates.y } : undefined
+  });
 
   const {
     startDate,
@@ -25,7 +43,8 @@ const AIPlannerPage: React.FC = () => {
     isChatLoading,
     isWeatherLoading,
     weatherError,
-    isEventModalOpen
+    isEventModalOpen,
+    chatStatus
   } = state;
 
   return (
@@ -71,10 +90,19 @@ const AIPlannerPage: React.FC = () => {
               chatMessages={chatMessages}
               chatInput={chatInput}
               isChatLoading={isChatLoading}
+              chatStatus={chatStatus}
               onToggleChat={actions.toggleChat}
               onSetChatInput={actions.setChatInput}
               onSendChatMessage={actions.sendChatMessage}
               onClearChatHistory={actions.clearChatHistory}
+              onAddToSchedule={(ev) => actions.addEvent(mapEventToPlanned(ev))}
+              onAddToList={(ev) => actions.addEvent(mapEventToPlanned(ev))}
+              onAddManyToSchedule={(events) => events.forEach(ev => actions.addEvent(mapEventToPlanned(ev)))}
+              onEventSelection={(events, selectionPrompt) => {
+                // Handle event selection - could show a modal or update chat input
+                console.log('Event selection required:', events, selectionPrompt);
+                // For now, just log - could implement a selection modal later
+              }}
             />
 
             {/* Floating Chat Button for Desktop when minimized */}
@@ -114,13 +142,8 @@ const AIPlannerPage: React.FC = () => {
               )}
             </button>
 
-            {/* Floating Chat Button */}
-            <button
-              onClick={actions.toggleChat}
-              className="fixed bottom-4 right-4 p-4 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full shadow-lg hover:from-pink-600 hover:to-purple-700 transition-all duration-200 z-30"
-            >
-              <MessageCircle className="w-6 h-6" />
-            </button>
+            {/* Draggable Chat Button */}
+            <DraggableChatButton onClick={actions.toggleChat} />
 
             {/* Mobile Bottom Sheet */}
             <MobileEventsSection
@@ -155,11 +178,20 @@ const AIPlannerPage: React.FC = () => {
                   chatMessages={chatMessages}
                   chatInput={chatInput}
                   isChatLoading={isChatLoading}
+                  chatStatus={chatStatus}
                   onToggleChat={actions.toggleChat}
                   onSetChatInput={actions.setChatInput}
                   onSendChatMessage={actions.sendChatMessage}
                   onClearChatHistory={actions.clearChatHistory}
                   className="h-full"
+                  onAddToSchedule={(ev) => actions.addEvent(mapEventToPlanned(ev))}
+                  onAddToList={(ev) => actions.addEvent(mapEventToPlanned(ev))}
+                  onAddManyToSchedule={(events) => events.forEach(ev => actions.addEvent(mapEventToPlanned(ev)))}
+                  onEventSelection={(events, selectionPrompt) => {
+                    // Handle event selection - could show a modal or update chat input
+                    console.log('Event selection required:', events, selectionPrompt);
+                    // For now, just log - could implement a selection modal later
+                  }}
                 />
               </div>
             )}

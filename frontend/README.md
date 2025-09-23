@@ -2,6 +2,20 @@
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
+## Environment Variables
+
+Create a `.env` file in the frontend directory with the following variables:
+
+```env
+# Google Maps JavaScript API Key
+# Get your API key from: https://console.cloud.google.com/google/maps-apis
+# Make sure to enable the following APIs:
+# - Maps JavaScript API
+# - Places API
+# - Geocoding API
+VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
+```
+
 Currently, two official plugins are available:
 
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh

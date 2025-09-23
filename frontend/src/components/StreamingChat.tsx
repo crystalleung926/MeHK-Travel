@@ -1,16 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, Send, MessageCircle, Clock, CheckCircle, XCircle, Trash2 } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import EventResponseParser from './EventResponseParser';
+import type { EventData } from './EventCard';
 
 interface StreamingChatProps {
   userId?: string;
   sessionId?: string;
   language?: string;
+  onAddToSchedule?: (event: EventData) => void;
+  onAddToList?: (event: EventData) => void;
 }
 
 const StreamingChat: React.FC<StreamingChatProps> = ({
   userId = 'user123',
   sessionId = 'session456',
-  language = 'auto'
+  language = 'auto',
+  onAddToSchedule,
+  onAddToList
 }) => {
   const [messages, setMessages] = useState<Array<{ role: string; content: string; timestamp: string; metadata?: any }>>([]);
   const [inputText, setInputText] = useState('');
@@ -19,6 +27,7 @@ const StreamingChat: React.FC<StreamingChatProps> = ({
   const [currentStatus, setCurrentStatus] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [streamingResponse, setStreamingResponse] = useState('');
+  const [conversationId, setConversationId] = useState<string | null>(null);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
@@ -89,7 +98,7 @@ const StreamingChat: React.FC<StreamingChatProps> = ({
       const formData = new FormData();
       formData.append('voice', audioBlob, 'recording.webm');
       formData.append('user_id', userId);
-      formData.append('session_id', sessionId);
+      formData.append('session_id', conversationId ? conversationId.split('_')[1] : sessionId);
       formData.append('language', language);
 
       // Close any existing event source
@@ -165,7 +174,7 @@ const StreamingChat: React.FC<StreamingChatProps> = ({
         body: JSON.stringify({
           text,
           user_id: userId,
-          session_id: sessionId
+          session_id: conversationId ? conversationId.split('_')[1] : sessionId
         })
       });
 
@@ -229,11 +238,16 @@ const StreamingChat: React.FC<StreamingChatProps> = ({
         if (message.content) {
           setStreamingResponse(prev => prev + message.content);
         }
+        // Capture conversation ID from metadata
+        if (message.metadata?.conversation_id && !conversationId) {
+          setConversationId(message.metadata.conversation_id);
+        }
         break;
         
       case 'tool':
-        // Handle tool status messages
+        // Handle tool status messages as separate status updates
         setCurrentStatus(message.content || 'Using tools...');
+        // Don't accumulate tool messages in streaming response
         break;
         
       case 'complete_response':
@@ -260,6 +274,10 @@ const StreamingChat: React.FC<StreamingChatProps> = ({
           }]);
         }
         setStreamingResponse('');
+        // Capture conversation ID from metadata
+        if (message.metadata?.conversation_id && !conversationId) {
+          setConversationId(message.metadata.conversation_id);
+        }
         break;
         
       case 'tool_status':
@@ -299,6 +317,7 @@ const StreamingChat: React.FC<StreamingChatProps> = ({
     setMessages([]);
     setStreamingResponse('');
     setError(null);
+    setConversationId(null);
   };
 
   const getStatusIcon = () => {
@@ -312,7 +331,7 @@ const StreamingChat: React.FC<StreamingChatProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full max-w-4xl mx-auto bg-white rounded-lg shadow-lg">
+    <div className="flex flex-col min-h-96 h-full max-w-4xl mx-auto bg-white rounded-lg shadow-lg border border-gray-200">
       {/* Header */}
       <div className="flex items-center justify-between p-4 border-b border-gray-200">
         <div className="flex items-center space-x-2">
@@ -334,10 +353,10 @@ const StreamingChat: React.FC<StreamingChatProps> = ({
 
       {/* Status Bar */}
       {currentStatus && (
-        <div className="px-4 py-2 bg-blue-50 border-b border-blue-200">
+        <div className="px-4 py-3 bg-pink-50 border-b border-pink-200">
           <div className="flex items-center space-x-2">
-            <Clock className="w-4 h-4 text-blue-500 animate-spin" />
-            <span className="text-sm text-blue-700">{currentStatus}</span>
+            <Clock className="w-4 h-4 text-pink-500 animate-spin" />
+            <span className="text-sm text-pink-700 font-medium">{currentStatus}</span>
           </div>
         </div>
       )}
@@ -353,33 +372,96 @@ const StreamingChat: React.FC<StreamingChatProps> = ({
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
         {messages.map((message, index) => (
-          <div
-            key={index}
-            className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
+          <div key={index} className="space-y-2">
             <div
-              className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
-                message.role === 'user'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 text-gray-800'
-              }`}
+              className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
-              <p className="text-sm">{message.content}</p>
-              <p className="text-xs opacity-70 mt-1">
-                {new Date(message.timestamp).toLocaleTimeString()}
-              </p>
+              <div
+                className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
+                  message.role === 'user'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-gray-100 text-gray-800'
+                }`}
+              >
+                <div className="text-sm prose prose-sm max-w-none">
+                  <ReactMarkdown 
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                      ul: ({ children }) => <ul className="list-disc list-inside mb-2">{children}</ul>,
+                      ol: ({ children }) => <ol className="list-decimal list-inside mb-2">{children}</ol>,
+                      li: ({ children }) => <li className="mb-1">{children}</li>,
+                      strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+                      em: ({ children }) => <em className="italic">{children}</em>,
+                      code: ({ children }) => <code className="bg-gray-200 px-1 py-0.5 rounded text-xs font-mono">{children}</code>,
+                      pre: ({ children }) => <pre className="bg-gray-200 p-2 rounded text-xs font-mono overflow-x-auto">{children}</pre>,
+                      blockquote: ({ children }) => <blockquote className="border-l-4 border-gray-300 pl-4 italic">{children}</blockquote>,
+                      h1: ({ children }) => <h1 className="text-lg font-bold mb-2">{children}</h1>,
+                      h2: ({ children }) => <h2 className="text-base font-bold mb-2">{children}</h2>,
+                      h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
+                    }}
+                  >
+                    {message.content}
+                  </ReactMarkdown>
+                </div>
+                <p className="text-xs opacity-70 mt-1">
+                  {new Date(message.timestamp).toLocaleTimeString()}
+                </p>
+              </div>
             </div>
+            
+            {/* Event Parser for Assistant Messages */}
+            {message.role === 'assistant' && (
+              <div className="flex justify-start">
+                <EventResponseParser
+                  content={message.content}
+                  onAddToSchedule={onAddToSchedule}
+                  onAddToList={onAddToList}
+                />
+              </div>
+            )}
           </div>
         ))}
         
         {/* Streaming Response */}
         {streamingResponse && (
-          <div className="flex justify-start">
-            <div className="max-w-xs lg:max-w-md px-4 py-2 rounded-lg bg-gray-100 text-gray-800">
-              <p className="text-sm">{streamingResponse}</p>
-              <p className="text-xs opacity-70 mt-1">Streaming...</p>
+          <div className="space-y-2">
+            <div className="flex justify-start">
+              <div className="max-w-xs lg:max-w-md px-4 py-2 rounded-lg bg-gray-100 text-gray-800">
+                <div className="text-sm prose prose-sm max-w-none">
+                  <ReactMarkdown 
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                      ul: ({ children }) => <ul className="list-disc list-inside mb-2">{children}</ul>,
+                      ol: ({ children }) => <ol className="list-decimal list-inside mb-2">{children}</ol>,
+                      li: ({ children }) => <li className="mb-1">{children}</li>,
+                      strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+                      em: ({ children }) => <em className="italic">{children}</em>,
+                      code: ({ children }) => <code className="bg-gray-200 px-1 py-0.5 rounded text-xs font-mono">{children}</code>,
+                      pre: ({ children }) => <pre className="bg-gray-200 p-2 rounded text-xs font-mono overflow-x-auto">{children}</pre>,
+                      blockquote: ({ children }) => <blockquote className="border-l-4 border-gray-300 pl-4 italic">{children}</blockquote>,
+                      h1: ({ children }) => <h1 className="text-lg font-bold mb-2">{children}</h1>,
+                      h2: ({ children }) => <h2 className="text-base font-bold mb-2">{children}</h2>,
+                      h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
+                    }}
+                  >
+                    {streamingResponse}
+                  </ReactMarkdown>
+                </div>
+                <p className="text-xs opacity-70 mt-1">Streaming...</p>
+              </div>
+            </div>
+            
+            {/* Event Parser for Streaming Response */}
+            <div className="flex justify-start">
+              <EventResponseParser
+                content={streamingResponse}
+                onAddToSchedule={onAddToSchedule}
+                onAddToList={onAddToList}
+              />
             </div>
           </div>
         )}

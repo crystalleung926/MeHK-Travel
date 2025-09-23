@@ -86,6 +86,7 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
   onClose
 }) => {
   const [isDragging, setIsDragging] = useState(false);
+  const [sheetHeight, setSheetHeight] = useState<'collapsed' | 'partial' | 'fullscreen'>('partial');
   const sheetRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef(false);
   const startYRef = useRef(0);
@@ -104,10 +105,12 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
     const deltaY = clientY - startYRef.current;
     currentYRef.current = clientY;
     
-    // Allow both upward and downward dragging, but limit the range
     if (sheetRef.current) {
-      const maxDownward = 100; // Maximum downward drag
-      const maxUpward = -50;   // Maximum upward drag (slight upward movement)
+      // Calculate viewport height for full screen calculations
+      const viewportHeight = window.innerHeight;
+      const maxUpward = -viewportHeight * 0.6; // Allow dragging up to 60% of screen height
+      const maxDownward = 100; // Maximum downward drag before closing
+      
       const clampedDeltaY = Math.max(maxUpward, Math.min(deltaY, maxDownward));
       sheetRef.current.style.transform = `translateY(${clampedDeltaY}px)`;
     }
@@ -117,22 +120,38 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
     if (!isDraggingRef.current) return;
     
     const deltaY = currentYRef.current - startYRef.current;
+    const viewportHeight = window.innerHeight;
     
-    // If dragged down more than 50px, close the sheet
-    if (deltaY > 50) {
-      onClose();
-    } else {
-      // Reset position with smooth animation
-      if (sheetRef.current) {
-        sheetRef.current.style.transition = 'transform 0.3s ease-out';
+    if (sheetRef.current) {
+      sheetRef.current.style.transition = 'transform 0.3s ease-out';
+      
+      // Determine new state based on drag distance
+      if (deltaY > 30) {
+        // Dragged down more than 30px - close the sheet
+        onClose();
+      } else if (deltaY < -viewportHeight * 0.3) {
+        // Dragged up more than 30% of screen height - go fullscreen
+        setSheetHeight('fullscreen');
+        sheetRef.current.style.transform = `translateY(-${viewportHeight * 0.6}px)`;
+      } else if (deltaY < -50) {
+        // Dragged up moderately - go to partial height
+        setSheetHeight('partial');
         sheetRef.current.style.transform = 'translateY(0)';
-        // Remove transition after animation completes
-        setTimeout(() => {
-          if (sheetRef.current) {
-            sheetRef.current.style.transition = '';
-          }
-        }, 300);
+      } else {
+        // Small movement - return to current state
+        if (sheetHeight === 'fullscreen') {
+          sheetRef.current.style.transform = `translateY(-${viewportHeight * 0.6}px)`;
+        } else {
+          sheetRef.current.style.transform = 'translateY(0)';
+        }
       }
+      
+      // Remove transition after animation completes
+      setTimeout(() => {
+        if (sheetRef.current) {
+          sheetRef.current.style.transition = '';
+        }
+      }, 300);
     }
     
     isDraggingRef.current = false;
@@ -186,12 +205,41 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
       };
     }
   }, [isDragging]);
+  // Double tap to toggle fullscreen
+  const handleDoubleClick = () => {
+    if (sheetHeight === 'fullscreen') {
+      setSheetHeight('partial');
+      if (sheetRef.current) {
+        sheetRef.current.style.transition = 'transform 0.3s ease-out';
+        sheetRef.current.style.transform = 'translateY(0)';
+        setTimeout(() => {
+          if (sheetRef.current) {
+            sheetRef.current.style.transition = '';
+          }
+        }, 300);
+      }
+    } else {
+      setSheetHeight('fullscreen');
+      if (sheetRef.current) {
+        sheetRef.current.style.transition = 'transform 0.3s ease-out';
+        sheetRef.current.style.transform = `translateY(-${window.innerHeight * 0.6}px)`;
+        setTimeout(() => {
+          if (sheetRef.current) {
+            sheetRef.current.style.transition = '';
+          }
+        }, 300);
+      }
+    }
+  };
+
   return (
     <div 
       ref={sheetRef}
       className={`fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl transform transition-transform duration-300 z-30 ${
         isOpen ? 'translate-y-0' : 'translate-y-full'
-      } ${isDragging ? 'transition-none' : ''}`}
+      } ${isDragging ? 'transition-none' : ''} ${
+        sheetHeight === 'fullscreen' ? 'h-[60vh]' : 'max-h-96'
+      }`}
     >
       {/* Bottom Sheet Handle - Draggable */}
       <div 
@@ -203,6 +251,7 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
         onTouchEnd={handleTouchEnd}
         onMouseDown={handleMouseDown}
         onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
       >
         <div className={`w-12 h-1 rounded-full transition-colors ${
           isDragging ? 'bg-gray-600' : 'bg-gray-400'
@@ -210,7 +259,7 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
       </div>
 
       {/* Bottom Sheet Content */}
-      <div className="max-h-96 overflow-y-auto">
+      <div className={`overflow-y-auto ${sheetHeight === 'fullscreen' ? 'h-[calc(60vh-60px)]' : 'max-h-96'}`}>
         {/* Events Section */}
         <div className="p-4 border-b border-pink-100">
           <div className="flex items-center justify-between mb-4">

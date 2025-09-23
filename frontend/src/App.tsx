@@ -12,6 +12,7 @@ import Itinerary from './pages/Itinerary';
 import Tickets from './pages/Tickets';
 import WeatherCenter from './pages/WeatherCenter';
 import AIPlannerPage from './pages/AIPlannerPage';
+import EventCreationDemo from './pages/EventCreationDemo';
 //import Settings from './pages/Settings.bak';
 //import Onboarding from './pages/Onboarding';
 import AppBar from './components/AppBar';
@@ -46,6 +47,7 @@ const App: React.FC = () => {
               <Route path="/tickets" element={<Tickets />} />
               <Route path="/weather" element={<WeatherCenter />} />
               <Route path="/ai-planner" element={<AIPlannerPage />} />
+              <Route path="/event-creation-demo" element={<EventCreationDemo />} />
               {/* <Route path="/settings" element={<Settings />} />
               <Route path="/onboarding" element={<Onboarding />} /> */}
             </Routes>
