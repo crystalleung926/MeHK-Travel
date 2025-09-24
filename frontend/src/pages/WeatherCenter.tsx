@@ -266,53 +266,21 @@ const WeatherCenter: React.FC = () => {
         const rainPct = Math.max(0, Math.min(100, baseRain + boost));
 
         const now = new Date();
-        const fmt = (d: Date) => `${d.getHours().toString().padStart(2,'0')}:00`;
-        const t0 = fmt(now);
-        const t1 = fmt(new Date(now.getTime() + 60 * 60 * 1000));
+        const fmt = (d: Date) => `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
 
         const tempBase = toOneDecimal(weather.temperature) || 0;
 
-        setHourlyForecast([
-          { time: t0, temp: tempBase, rain: rainPct, icon: rainPct >= 60 ? '🌧️' : (rainPct >= 30 ? '🌦️' : '⛅') },
-          { time: t1, temp: Math.max(0, tempBase - 1), rain: Math.max(0, rainPct - 5), icon: rainPct >= 60 ? '🌧️' : (rainPct >= 30 ? '🌦️' : '⛅') },
-        ]);
+        const entries: HourlyForecastItem[] = [];
+        for (let i = 0; i <= 4; i++) { // 0, 30, 60, 90, 120 minutes
+          const dt = new Date(now.getTime() + i * 30 * 60 * 1000);
+          const temp = Math.max(0, toOneDecimal(tempBase - i * 0.5));
+          const rain = Math.max(0, Math.min(100, Math.round(rainPct - i * 3)));
+          const icon = rain >= 60 ? '🌧️' : (rain >= 30 ? '🌦️' : '⛅');
+          entries.push({ time: fmt(dt), temp, rain, icon });
+        }
+        setHourlyForecast(entries);
 
         setAlerts(
-          //e.g.
-          // [
-          //   {
-          //       "code": "WTCSGNL",
-          //       "name": "Tropical Cyclone Warning Signal",
-          //       "type": "Strong Wind Signal No. 3",
-          //       "action": "ISSUE",
-          //       "issue_time": "2025-09-22T21:40:00+08:00",
-          //       "update_time": "2025-09-22T21:40:00+08:00",
-          //       "expire_time": "",
-          //       "status": "active",
-          //       "details": [
-          //           "Tropical Cyclone Warning Bulletin",
-          //           "Here is the latest Tropical Cyclone Warning Bulletin issued by the Hong Kong Observatory.",
-          //           "The Strong Wind Signal, No. 3 is in force.",
-          //           "This means that winds with mean speeds of 41 to 62 kilometres per hour are expected.",
-          //           "At midnight, Super Typhoon Ragasa was estimated to be about 640 kilometres east-southeast of Hong Kong (near 19.5 degrees north 119.6 degrees east) and is forecast to move west or west-northwest at about 22 kilometres per hour across the northern part of the South China Sea.",
-          //           "According to the present forecast, Ragasa will maintain super typhoon intensity and edge towards the coast of Guangdong, and will be closest to the vicinity of the Pearl River Estuary in the morning of Wednesday (24 September).",
-          //           "Under the influence of the extensive circulation of Ragasa, local weather will start to deteriorate rapidly later today (23 September). The Observatory will issue the Gale or Storm Signal, No. 8 at 2:20 p.m. today. The “Pre-No.8 Special Announcement” will be issued about 2 hours before the Signal No. 8 to be in force.",
-          //           "Depending on the distance between Ragasa and Hong Kong as well as the change in local wind conditions, the Observatory will assess the need of issuing higher Tropical Cyclone Warning Signals in the latter part of tonight to at first of Wednesday.",
-          //           "The weather will be persistently adverse on Wednesday. Gale to storm force winds will prevail locally, and winds may reach hurricane force offshore and on high ground. There will be frequent heavy squally showers and thunderstorms. Seas will be very high with swells. Members of the public are advised to stay away from the shoreline and not engage in water sports.",
-          //           "Under the influence of significant storm surge, there will be a rise in water level of about 2 metres over coastal areas of Hong Kong in the morning of Wednesday. The maximum water level can generally reach around 3.5 to 4 metres above chart datum, and the water level at Tolo Harbour may even reach 4 to 5 metres above chart datum. Members of the public should take appropriate precautions.",
-          //           "(Precautionary Announcements with No. 3 Signal)",
-          //           "1. Please complete precautions as soon as possible. Make sure objects likely to be blown away are securely fastened or taken indoors. Check if all windows and doors can be securely locked.",
-          //           "2. Drains should now be cleared of leaves and rubbish. People in low-lying areas should take precautions against flooding.",
-          //           "3. Owing to storm surge, low-lying areas may have serious flooding or backflow of seawater. Please take precautions, and stay away from dangerous places.",
-          //           "4. For safety reasons, it is suggested that all outdoor activities be cancelled. Please provide appropriate assistance to those in need including the elderly and people having difficulty walking.",
-          //           "5. Avoid staying in areas exposed to high winds. Drivers using highways and flyovers should be alert to violent gusts.",
-          //           "6. Small vessels not yet in typhoon shelters should seek shelter without delay. Use heavy anchors and check that all deck fittings are firmly fastened.",
-          //           "7. Listen to radio, watch TV or browse the Hong Kong Observatory's website and mobile app for the latest information on the tropical cyclone."
-          //       ],
-          //       "subtype": "TC3"
-          //   }
-          // ]
-
           (warnings && warnings.length > 0)? warnings.map((w: any) => ({
                 type: w.type ?? w.code ?? 'warning',
                 level: codeToLevel(w.code ?? w.type ?? '', w.subtype ?? ''),
