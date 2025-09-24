@@ -617,6 +617,95 @@ class HongKongWeatherService:
                 "error": str(e)
             }
     
+    def get_two_hour_rainfall_forecast(self, lang: str = "en") -> Dict[str, Any]:
+        """Best-effort 2-hour rainfall outlook using available HKO datasets.
+
+        The HKO Weather Information API (weather.php) does not expose a direct
+        "2-hour rainfall forecast" dataset in the documentation
+        (see HKO Open Data API: https://www.hko.gov.hk/en/weatherAPI/doc/files/HKO_Open_Data_API_Documentation.pdf).
+
+        This method returns:
+        - recent_past_hour: latest observed rainfall by station from rhrread
+        - psr_today: Probability of Significant Rain indicator from today's fnd entry
+
+        It does NOT return a numeric 2-hour forecast amount, since that dataset is
+        not available in the documented API. If your deployment has a separate nowcast
+        endpoint, we can wire it in here.
+        """
+        try:
+            # 1) Recent observed rainfall (past hour) from rhrread
+            rhr = self.fetch_weather_data("rhrread", lang)
+            observed_items: List[Dict[str, Any]] = []
+            obs_time: Optional[str] = None
+
+            rainfall_section = rhr.get("rainfall", {}) if isinstance(rhr, dict) else {}
+            if isinstance(rainfall_section, dict):
+                obs_time = rainfall_section.get("recordTime") or rainfall_section.get("record_time")
+                data_list = rainfall_section.get("data") or []
+                if isinstance(data_list, list):
+                    for item in data_list:
+                        try:
+                            station = item.get("place") or item.get("station") or item.get("automaticWeatherStation")
+                            value = item.get("max") or item.get("min") or item.get("value") or item.get("rainfall")
+                            unit = item.get("unit") or "mm"
+                            if value is None:
+                                continue
+                            observed_items.append({
+                                "station": station,
+                                "amount_mm": float(value),
+                                "unit": unit,
+                            })
+                        except Exception:
+                            continue
+
+            # 2) Today's PSR (Probability of Significant Rain) from 9-day forecast
+            psr_today: Optional[str] = None
+            try:
+                fnd = self.fetch_weather_data("fnd", lang)
+                if isinstance(fnd, dict) and isinstance(fnd.get("weatherForecast"), list):
+                    from datetime import date
+                    today_str = date.today().strftime("%Y%m%d")
+                    for d in fnd["weatherForecast"]:
+                        if d.get("forecastDate") == today_str:
+                            psr_today = (d.get("PSR") or "").strip() or None
+                            break
+            except Exception as _:
+                pass
+
+            # Summary
+            amounts = [o["amount_mm"] for o in observed_items if isinstance(o.get("amount_mm"), (int, float))]
+            summary = {
+                "observations_count": len(observed_items),
+                "max_recent_hour_mm": max(amounts) if amounts else 0.0,
+                "avg_recent_hour_mm": (sum(amounts) / len(amounts)) if amounts else 0.0,
+                "observed_record_time": obs_time,
+                "psr_today": psr_today,  # One of: High / Medium High / Medium / Medium Low / Low
+            }
+
+            return {
+                "summary": summary,
+                "recent_past_hour": observed_items,
+                "raw": {
+                    "rhrread": rhr,
+                    "fnd": fnd if 'fnd' in locals() else None,
+                },
+                "note": "Numeric 2-hour rainfall forecast is not available in HKO weather.php. Provided recent hour observations and PSR indicator for today.",
+            }
+        except Exception as e:
+            logger.error(f"Failed to compile 2-hour rainfall outlook: {e}")
+            return {
+                "summary": {
+                    "observations_count": 0,
+                    "max_recent_hour_mm": 0.0,
+                    "avg_recent_hour_mm": 0.0,
+                    "observed_record_time": None,
+                    "psr_today": None,
+                },
+                "recent_past_hour": [],
+                "raw": {},
+                "error": str(e),
+            }
+
     def parse_weather_warnings(self, warnsum_data: Dict[str, Any], warning_data: Dict[str, Any]) -> Dict[str, Any]:
         """Parse weather warnings from API data"""
         try:
