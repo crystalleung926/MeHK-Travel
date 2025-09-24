@@ -244,4 +244,19 @@ def health_check():
     except Exception as e:
         current_app.logger.error(f"Weather health check error: {e}")
         return FlaskResponse.internal_error(f"Weather service health check failed: {str(e)}")
+
+
+@weather_bp.route('/rainfall-2h', methods=['GET'])
+def get_two_hour_rainfall():
+    """Get best-effort 2-hour rainfall outlook (observations + PSR)."""
+    try:
+        lang = request.args.get('lang', 'en')
+        result = weather_service.get_two_hour_rainfall_forecast(lang=lang)
+        return FlaskResponse.success(
+            data=result,
+            message="2-hour rainfall outlook retrieved successfully"
+        )
+    except Exception as e:
+        current_app.logger.error(f"Get 2-hour rainfall outlook error: {e}")
+        return FlaskResponse.internal_error(f"Failed to get 2-hour rainfall outlook: {str(e)}")
     
