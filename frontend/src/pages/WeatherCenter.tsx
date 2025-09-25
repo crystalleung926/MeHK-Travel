@@ -24,6 +24,7 @@ type AlertItem = {
   title: string;
   message: string;
   icon?: string;
+  details?: string[];
 };
 
 type RainBackupSuggestionItem = {
@@ -31,6 +32,12 @@ type RainBackupSuggestionItem = {
   category: string;
   location: string;
   icon?: string;
+};
+
+type StrategyItem = {
+  title: string;
+  description: string;
+  emoji?: string;
 };
 
 const WeatherCenter: React.FC = () => {
@@ -90,6 +97,12 @@ const WeatherCenter: React.FC = () => {
   const [rainBackupSuggestions, setRainBackupSuggestions] = useState<RainBackupSuggestionItem[]>(defaultRainBackupSuggestions);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [warningSummaries, setWarningSummaries] = useState<Record<number, string>>({});
+  const [summarizingIdx, setSummarizingIdx] = useState<Record<number, boolean>>({});
+  const [summaryErrors, setSummaryErrors] = useState<Record<number, string | null>>({});
+  const [strategies, setStrategies] = useState<StrategyItem[] | null>(null);
+  const [strategiesLoading, setStrategiesLoading] = useState<boolean>(false);
+  const [strategiesError, setStrategiesError] = useState<string | null>(null);
 
   const toOneDecimal = (v: any): number => {
     const n = Number(v);
@@ -285,8 +298,9 @@ const WeatherCenter: React.FC = () => {
                 type: w.type ?? w.code ?? 'warning',
                 level: codeToLevel(w.code ?? w.type ?? '', w.subtype ?? ''),
                 title: codeToWarningText(w.code, w.name, w.type),
-                message: w.details[2] ?? 'Weather warning',
-                icon: codeToWarningIcon(w.code ?? w.type ?? '', w.subtype ?? '')
+                message: (Array.isArray(w.details) && w.details.length > 0 ? (w.details[2] || w.details[0]) : 'Weather warning'),
+                icon: codeToWarningIcon(w.code ?? w.type ?? '', w.subtype ?? ''),
+                details: Array.isArray(w.details) ? w.details.filter((d: any) => typeof d === 'string' && d.trim().length > 0) : []
           })): []
         );
 
@@ -313,6 +327,184 @@ const WeatherCenter: React.FC = () => {
       if (intervalId) clearInterval(intervalId);
     };
   }, []);
+
+  // Auto summarize each warning using only its details array
+  useEffect(() => {
+    if (!alerts || alerts.length === 0) return;
+    alerts.forEach((alert, index) => {
+      if (alert.details && alert.details.length > 0) {
+        if (!warningSummaries[index] && !summarizingIdx[index]) {
+          summarizeSingleAlert(index, alert);
+        }
+      }
+    });
+  }, [alerts]);
+
+  const summarizeSingleAlert = async (index: number, alert: AlertItem) => {
+    try {
+      setSummarizingIdx(prev => ({ ...prev, [index]: true }));
+      setSummaryErrors(prev => ({ ...prev, [index]: null }));
+      setWarningSummaries(prev => ({ ...prev, [index]: '' }));
+
+      if (!alert.details || alert.details.length === 0) {
+        setSummarizingIdx(prev => ({ ...prev, [index]: false }));
+        return;
+      }
+      const detailLines = alert.details.join(' \n ');
+      const prompt = `只根據以下天氣警告的 details 陣列內容，用一句簡單中文總結重點，著重實際影響與行動建議：\n${detailLines}`;
+
+      const response = await fetch('/api/v1/chat/stream-text-llm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: prompt, user_id: 'public', session_id: 'weather-center' })
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('No stream reader');
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let accumulated = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          try {
+            const msg = JSON.parse(line.slice(6));
+            if (msg?.type === 'text' && typeof msg.content === 'string') {
+              accumulated += msg.content;
+              setWarningSummaries(prev => ({ ...prev, [index]: accumulated }));
+            } else if (msg?.type === 'response_chunk' && msg?.data?.chunk) {
+              accumulated += msg.data.chunk;
+              setWarningSummaries(prev => ({ ...prev, [index]: accumulated }));
+            } else if (msg?.type === 'complete' && typeof msg.response === 'string') {
+              accumulated = msg.response;
+              setWarningSummaries(prev => ({ ...prev, [index]: accumulated }));
+            } else if (msg?.type === 'complete_response' && typeof msg.content === 'string') {
+              accumulated = msg.content;
+              setWarningSummaries(prev => ({ ...prev, [index]: accumulated }));
+            } else if (msg?.type === 'error') {
+              throw new Error(msg?.message || msg?.data?.error || 'Streaming error');
+            }
+          } catch (_) {
+            // ignore malformed lines
+          }
+        }
+      }
+
+      if (accumulated) {
+        const oneLine = accumulated.replace(/\s+/g, ' ').trim();
+        setWarningSummaries(prev => ({ ...prev, [index]: oneLine }));
+      }
+    } catch (e: any) {
+      setSummaryErrors(prev => ({ ...prev, [index]: e?.message || '無法產生摘要' }));
+    } finally {
+      setSummarizingIdx(prev => ({ ...prev, [index]: false }));
+    }
+  };
+
+  const generateWeatherStrategies = async () => {
+    try {
+      setStrategiesLoading(true);
+      setStrategiesError(null);
+      setStrategies(null);
+
+      // Build concise context
+      const weatherContext = `溫度: ${currentWeather.temperature}°C, 狀況: ${currentWeather.condition}, 濕度: ${currentWeather.humidity}%, 風速: ${currentWeather.windSpeed}km/h, UV: ${currentWeather.uvIndex}`;
+      const warningsContext = alerts
+        .map((a, i) => {
+          const details = (a.details && a.details.length > 0) ? a.details.join(' \n ') : a.message;
+          return `#${i+1} ${a.title}\n${details}`;
+        })
+        .join('\n\n');
+
+      const prompt = `根據以下「天氣現況」與「天氣警告詳情」，提供3項「風險策略」，輸出必須是純 JSON（不要加入任何解說文字），格式如下：\n{\n  "strategies": [\n    { "title": "<短標題>", "description": "<一句至兩句行動建議>", "emoji": "<對應emoji>" },\n    { "title": "...", "description": "...", "emoji": "..." },\n    { "title": "...", "description": "...", "emoji": "..." }\n  ]\n}\n\n請用繁體中文，並確保只有3項。\n\n天氣現況：\n${weatherContext}\n\n天氣警告詳情：\n${warningsContext}`;
+
+      const response = await fetch('/api/v1/chat/stream-text-llm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: prompt, user_id: 'public', session_id: 'weather-strategy' })
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('No stream reader');
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let accumulated = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          try {
+            const msg = JSON.parse(line.slice(6));
+            if (msg?.type === 'text' && typeof msg.content === 'string') {
+              accumulated += msg.content;
+            } else if (msg?.type === 'response_chunk' && msg?.data?.chunk) {
+              accumulated += msg.data.chunk;
+            } else if (msg?.type === 'complete' && typeof msg.response === 'string') {
+              accumulated = msg.response;
+            } else if (msg?.type === 'complete_response' && typeof msg.content === 'string') {
+              accumulated = msg.content;
+            } else if (msg?.type === 'error') {
+              throw new Error(msg?.message || msg?.data?.error || 'Streaming error');
+            }
+          } catch (_) {
+            // ignore malformed
+          }
+        }
+      }
+
+      // Try parse JSON
+      const cleaned = accumulated.trim();
+      try {
+        const data = JSON.parse(cleaned);
+        if (data?.strategies && Array.isArray(data.strategies)) {
+          const items: StrategyItem[] = data.strategies
+            .slice(0, 3)
+            .map((s: any) => ({
+              title: String(s?.title || '策略'),
+              description: String(s?.description || ''),
+              emoji: s?.emoji ? String(s.emoji) : undefined
+            }));
+          setStrategies(items);
+        } else {
+          throw new Error('Invalid JSON shape');
+        }
+      } catch (e) {
+        // Fallback: split by lines to form simple strategies
+        const lines = cleaned.split(/\n+/).filter(l => l.trim().length > 0);
+        const items: StrategyItem[] = lines.slice(0, 3).map((l) => ({ title: '風險策略', description: l.trim() }));
+        if (items.length > 0) {
+          setStrategies(items);
+        } else {
+          throw new Error('No strategies parsed');
+        }
+      }
+    } catch (e: any) {
+      setStrategiesError(e?.message || '無法產生風險策略');
+    } finally {
+      setStrategiesLoading(false);
+    }
+  };
+
+  // Trigger strategies generation when alerts/currentWeather available
+  useEffect(() => {
+    if (!alerts || alerts.length === 0) return;
+    generateWeatherStrategies();
+  }, [alerts, currentWeather.temperature, currentWeather.condition, currentWeather.humidity, currentWeather.windSpeed, currentWeather.uvIndex]);
 
 
   return (
@@ -366,13 +558,19 @@ const WeatherCenter: React.FC = () => {
             天氣警告
           </h2>
           <div className="weather-alerts">
-            {alerts.map((alert, index) => (
+            {alerts.map((alert: AlertItem, index: number) => (
               <div key={index} className={`alert-card ${alert.level}`}>
                 <div className="alert-header">
                   <span className="alert-icon"><img src={alert.icon} alt={alert.title}/></span>
                   <span className="alert-title">{alert.title}</span>
                 </div>
-                <p className="alert-message">{alert.message}</p>
+                <p className="alert-message">
+                  {warningSummaries[index] ?? alert.message}
+                  {summarizingIdx[index] && '（AI 總結中…）'}
+                  {summaryErrors[index] && (
+                    <span style={{ color: '#dc2626', marginLeft: 6 }}>（摘要失敗）</span>
+                  )}
+                </p>
               </div>
             ))}
           </div>
@@ -413,18 +611,35 @@ const WeatherCenter: React.FC = () => {
           風險策略
         </h2>
         <div className="weather-strategy">
-          <div className="strategy-item">
-            <h3>🌧️ 雨天建議</h3>
-            <p>建議攜帶雨具，選擇有蓋行人通道路線，或考慮室內活動。</p>
-          </div>
-          <div className="strategy-item">
-            <h3>⚡ 雷暴警告</h3>
-            <p>避免戶外活動，如必須外出請遠離高處及空曠地方。</p>
-          </div>
-          <div className="strategy-item">
-            <h3>🌡️ 高溫提醒</h3>
-            <p>注意防曬和補充水分，選擇陰涼處休息。</p>
-          </div>
+          {strategiesLoading && (
+            <div className="strategy-item"><p>AI 正在生成策略…</p></div>
+          )}
+          {strategiesError && (
+            <div className="strategy-item"><p style={{ color: '#dc2626' }}>無法產生風險策略：{strategiesError}</p></div>
+          )}
+          {(!strategiesLoading && !strategiesError && strategies && strategies.length > 0) ? (
+            strategies.slice(0,3).map((s, idx) => (
+              <div key={idx} className="strategy-item">
+                <h3>{s.emoji ? `${s.emoji} ` : ''}{s.title}</h3>
+                <p>{s.description}</p>
+              </div>
+            ))
+          ) : (!strategiesLoading && !strategiesError && (!strategies || strategies.length === 0)) ? (
+            <>
+              <div className="strategy-item">
+                <h3>🌧️ 雨天建議</h3>
+                <p>建議攜帶雨具，選擇有蓋行人通道路線，或考慮室內活動。</p>
+              </div>
+              <div className="strategy-item">
+                <h3>⚡ 雷暴警告</h3>
+                <p>避免戶外活動，如必須外出請遠離高處及空曠地方。</p>
+              </div>
+              <div className="strategy-item">
+                <h3>🌡️ 高溫提醒</h3>
+                <p>注意防曬和補充水分，選擇陰涼處休息。</p>
+              </div>
+            </>
+          ) : null}
         </div>
       </section>
 
