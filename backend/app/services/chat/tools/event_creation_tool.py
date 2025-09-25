@@ -96,7 +96,10 @@ def create_event_tool(
     url: Optional[str] = None,
     description: Optional[str] = None
 ) -> str:
-    """Create a new event and return a formatted event form
+    """Create a new event when user provides event details
+    
+    IMPORTANT: Use this tool when users want to CREATE their own event, not when they want to search for existing events.
+    Use this when users say "create an event", "I'm going to", "I'm attending", "I have an event", or provide specific event details.
     
     This tool helps users create events by collecting all necessary information
     and validating the data according to the EventModel schema.
@@ -170,6 +173,30 @@ def create_event_tool(
         if description:
             event_data["search_text"] = description.strip()
         
+        # Validate time logic
+        if event_data.get("time_start") and event_data.get("time_end"):
+            start_time = event_data["time_start"]
+            end_time = event_data["time_end"]
+            
+            # Parse times to minutes for comparison
+            try:
+                start_hour, start_min = map(int, start_time.split(':'))
+                end_hour, end_min = map(int, end_time.split(':'))
+                start_minutes = start_hour * 60 + start_min
+                end_minutes = end_hour * 60 + end_min
+                
+                # If start time is same or later than end time, fix it
+                if start_minutes >= end_minutes:
+                    # Add 1 hour to end time
+                    end_hour = start_hour + 1
+                    if end_hour >= 24:
+                        end_hour = 23
+                        end_min = 59
+                    event_data["time_end"] = f"{end_hour:02d}:{end_min:02d}"
+                    logger.info(f"⚠️ Fixed end time to be after start time: {event_data['time_end']}")
+            except ValueError:
+                logger.warning(f"Invalid time format: start={start_time}, end={end_time}")
+        
         # Create EventModel instance with validation
         try:
             event_model = EventModel(**event_data)
@@ -178,10 +205,27 @@ def create_event_tool(
             # Generate event form for display
             event_form = _generate_event_form(event_model, description)
             
-            # Prepare response
+            # Prepare response - return clean formatted message instead of raw JSON
+            formatted_message = f"""已成功為您建立活動！
+
+🎯 **活動詳情**  
+🎉 名稱：{event_model.event_name}  
+🏷️ 類型：{event_model.event_type.title()}  
+📅 日期：{event_model.date_start}  
+🕐 時間：{event_model.time_start or '全天'}  
+📍 地點：{event_model.location}  
+💰 費用：{'免費' if event_model.price == 0 else f'HKD {event_model.price:.2f}'}  
+📄 說明：{description or '無'}
+
+✅ 活動已成功創建！  
+💡 建議您可以將此活動加入您的行程表，或與朋友分享。
+
+需要我幫您查詢{event_model.location}附近的交通方式、天氣狀況，或是周邊可順道遊覽的景點嗎？"""
+
+            # Also include structured data for the frontend parser
             result = {
                 "success": True,
-                "message": "Event created successfully!",
+                "message": formatted_message,
                 "event_id": event_model.event_id or f"event_{event_model.event_name.lower().replace(' ', '_')}",
                 "event_form": event_form,
                 "event_data": _serialize_event_data(event_model.to_dict()),
@@ -229,7 +273,7 @@ def _generate_event_form(event_model: EventModel, description: Optional[str] = N
     """Generate a formatted event form for display"""
     
     form = {
-        "title": "🎉 Event Created Successfully!",
+        "title": event_model.event_name,  # Just use the event name as title
         "event_details": {
             "📝 Event Name": event_model.event_name,
             "🏷️ Event Type": event_model.event_type.title(),

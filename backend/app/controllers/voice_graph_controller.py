@@ -57,7 +57,6 @@ class VoiceGraphController:
                 messages=[],  # Empty messages - message management node will add system + human messages
                 user_id=user_id,
                 session_id=session_id,
-               
                 user_input=text,
                 is_stream=True  # Enable streaming for text input
             )
@@ -66,7 +65,7 @@ class VoiceGraphController:
             logger.info(f"Starting LangGraph streaming for session {session_id}")
             _thread_id = f"{user_id}_{session_id}"
             final_state_data = None
-            complete_response_sent = False
+            streaming_complete = False  # Flag to track if streaming completed successfully
             
             # Use both "messages" for tokens and "updates" for completion detection
             # Add recursion limit to prevent infinite loops
@@ -84,7 +83,9 @@ class VoiceGraphController:
                     
                     # Only process tokens from the llm_response node
                     if metadata.get("langgraph_node") == "llm_response":
-                        if token.content:
+                        # Filter out system messages from streaming
+                        from langchain_core.messages import SystemMessage
+                        if token.content and not isinstance(token, SystemMessage):
                             yield {
                                 "type": "text",
                                 "content": token.content,
@@ -95,85 +96,70 @@ class VoiceGraphController:
                     # Handle tool call messages separately
                     elif metadata.get("langgraph_node") == "tool_call":
                         if hasattr(token, 'content') and token.content:
-                            # Send tool status as separate status update
-                            yield {
-                                "type": "status_update",
-                                "data": {
-                                    "status": f"🔧 {token.content}",
-                                    "conversation_id": _thread_id
+                            # Parse tool result if it's JSON
+                            try:
+                                import json
+                                tool_data = json.loads(token.content)
+                                
+                                # Check for human intervention
+                                if tool_data.get("intervention_required"):
+                                    intervention_data = tool_data.get("intervention_data", {})
+                                    yield {
+                                        "type": "human_intervention",
+                                        "intervention_type": tool_data.get("intervention_type", "general"),
+                                        "message": tool_data.get("message", "I need your input to continue."),
+                                        "action": tool_data.get("action", ""),
+                                        "destination": tool_data.get("destination"),
+                                        "context": {
+                                            "tool_name": tool_data.get("tool_name", "unknown"),
+                                            "original_error": tool_data.get("error")
+                                        },
+                                        "metadata": {"conversation_id": _thread_id}
+                                    }
+                                    return  # Stop streaming, wait for human input
+                                
+                                # Send structured tool data as status update (for frontend processing)
+                                yield {
+                                    "type": "status_update",
+                                    "data": {
+                                        "tool_name": tool_data.get("tool_name", "unknown"),
+                                        "result": tool_data,
+                                        "conversation_id": _thread_id
+                                    }
                                 }
-                            }          
+                            except (json.JSONDecodeError, AttributeError):
+                                # If not JSON, send as simple status (without emoji)
+                                yield {
+                                    "type": "status_update",
+                                    "data": {
+                                        "status": token.content,
+                                        "conversation_id": _thread_id
+                                    }
+                                }          
                 
                 # Handle completion detection and final state
                 elif stream_mode == "updates":
                     # Log all update chunks to debug
                     logger.info(f"Update chunk received: {chunk}")
                     
-                    # Capture final state when workflow completes
+                    # Check for final response from any node
                     if isinstance(chunk, dict):
-                        if "end" in chunk:
-                            final_state_data = chunk["end"]
-                            logger.info(f"Workflow completed, final state captured")
-                            logger.info(f"Final state data keys: {final_state_data.keys() if isinstance(final_state_data, dict) else 'Not a dict'}")
-                            
-                            # Get the final response from the state
-                            final_response = final_state_data.get("final_response", "")
-                            logger.info(f"Final response from state: {final_response[:100] if final_response else 'None'}")
-                            
-                            # If no final_response, try to get it from the last AI message
-                            if not final_response:
-                                messages = final_state_data.get("messages", [])
-                                logger.info(f"Messages in final state: {len(messages)}")
-                                if messages and hasattr(messages[-1], 'content'):
-                                    final_response = messages[-1].content
-                                    logger.info(f"Final response from last message: {final_response[:100] if final_response else 'None'}")
-                            
-                            # Yield the complete final response with tool results
-                            if final_response:
-                                logger.info(f"Yielding complete response: {len(final_response)} characters")
-                                complete_response_sent = True
-                                
-                                # Parse tool results into structured state data
-                                tool_results = final_state_data.get("tool_results", [])
-                                state_data = StateDataParser.parse_tool_results(
-                                    tool_results, _thread_id, session_id, user_id
-                                )
-                                
-                                yield {
-                                    "type": "complete",
-                                    "response": final_response,
-                                    "metadata": {
-                                        "conversation_id": _thread_id,
-                                        "state_data": state_data.to_dict()
-                                    },
-                                }
-                            else:
-                                logger.warning("No final response found in state")
-                        
-                        # Check if this is the final state from any node
-                        elif any(key in chunk for key in ["llm_response", "voice_output", "text_processing", "tool_call"]):
-                            # This might be the final state, check if it has final_response
-                            for node_name, node_data in chunk.items():
-                                if isinstance(node_data, dict) and "final_response" in node_data:
-                                    final_response = node_data.get("final_response", "")
-                                    if final_response:
-                                        logger.info(f"Found final response in {node_name}: {len(final_response)} characters")
-                                        complete_response_sent = True
-                                        # Parse tool results into structured state data
-                                        tool_results = node_data.get("tool_results", [])
-                                        state_data = StateDataParser.parse_tool_results(
-                                            tool_results, _thread_id, session_id, user_id
-                                        )
-                                        
-                                        yield {
-                                            "type": "complete",
-                                            "response": final_response,
-                                            "metadata": {
-                                                "conversation_id": _thread_id,
-                                                "state_data": state_data.to_dict()
-                                            },
-                                        }
-                                        break
+                        # Check if this is the output node with final response
+                        if "output" in chunk:
+                            output_data = chunk["output"]
+                            if isinstance(output_data, dict) and "final_response" in output_data:
+                                final_response = output_data.get("final_response", "")
+                                if final_response:
+                                    logger.info(f"Found final response in output: {len(final_response)} characters")
+                                    streaming_complete = True  # Mark streaming as complete
+                                    
+                                    yield {
+                                        "type": "complete",
+                                        "response": final_response,
+                                        "metadata": {
+                                            "conversation_id": _thread_id
+                                        },
+                                    }
                         
                         # Handle tool calls from llm_response node
                         if "llm_response" in chunk:
@@ -191,14 +177,48 @@ class VoiceGraphController:
                                     yield {
                                         "type": "tool",
                                         "tool_name": tool_name,
-                                        "content": tool_message,
+                                        "message": tool_message,
                                         "is_complete": False,
                                         "metadata": {"conversation_id": _thread_id},
                                     }
+                        
+                        # Handle tool results from tool_call node
+                        if "tool_call" in chunk:
+                            tool_call_data = chunk["tool_call"]
+                            
+                            # Check for human intervention first
+                            if tool_call_data.get("intervention_required"):
+                                intervention_data = tool_call_data.get("intervention_data", {})
+                                yield {
+                                    "type": "human_intervention",
+                                    "intervention_type": intervention_data.get("type", "general"),
+                                    "message": intervention_data.get("message", "I need your input to continue."),
+                                    "action": intervention_data.get("action", ""),
+                                    "destination": intervention_data.get("destination"),
+                                    "context": intervention_data.get("context", {}),
+                                    "metadata": {"conversation_id": _thread_id}
+                                }
+                                return  # Stop streaming, wait for human input
+                            
+                            # Check if we have tool results
+                            if "tool_results" in tool_call_data and tool_call_data["tool_results"]:
+                                for tool_result in tool_call_data["tool_results"]:
+                                    tool_name = tool_result.get("tool_name", "unknown")
+                                    result_data = tool_result.get("result", {})
+                                    
+                                    # Send structured tool result as status update
+                                    yield {
+                                        "type": "status_update",
+                                        "data": {
+                                            "tool_name": tool_name,
+                                            "result": result_data,
+                                            "conversation_id": _thread_id
+                                        }
+                                    }
             
-            # Fallback: If we haven't sent a complete response yet, try to get it from the final state
-            if not complete_response_sent:
-                logger.info("Streaming completed, checking for final response in fallback")
+            # Fallback: Only run if streaming didn't complete successfully
+            if not streaming_complete:
+                logger.info("Streaming did not complete, using fallback mechanism")
                 try:
                     # Get the final state from the graph
                     final_state = self.graph.invoke(
@@ -260,11 +280,14 @@ class VoiceGraphController:
                             }
                 except Exception as fallback_error:
                     logger.error(f"Fallback error: {fallback_error}")
+                    # Always send error response if fallback fails
                     yield {
                         "type": "complete",
                         "response": "Error generating response",
                         "metadata": {"conversation_id": _thread_id},
                     }
+            else:
+                logger.info("Streaming completed successfully, no fallback needed")
                     
         except Exception as e:
             logger.error(f"Error in ask_question_with_langgraph_stream: {e}")

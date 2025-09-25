@@ -1,0 +1,172 @@
+{
+  "app": {
+    "title": "AI Mega Travel HK",
+    "subtitle": "智能旅遊助手"
+  },
+  "navigation": {
+    "discover": "探索活動",
+    "search": "搜尋活動", 
+    "aiPlanner": "AI 行程規劃",
+    "tickets": "票券管理",
+    "weather": "天氣中心",
+    "itinerary": "行程規劃",
+    "bottomNav": {
+      "discover": "探索",
+      "search": "搜尋",
+      "aiPlanner": "AI 行程",
+      "tickets": "票券",
+      "weather": "天氣"
+    }
+  },
+  "discover": {
+    "featured": "精選與趨勢",
+    "categories": "類別瀏覽",
+    "mapSearch": "地圖檢索",
+    "advancedFilters": "高級篩選",
+    "noEventsFound": "沒有找到符合條件的活動",
+    "openInGoogleMaps": "在 Google Maps 中開啟",
+    "searchNearby": "搜尋附近",
+    "clearFilters": "清除篩選",
+    "filters": {
+      "startDate": "開始日期",
+      "endDate": "結束日期",
+      "location": "地區",
+      "allLocations": "所有地區",
+      "venueType": "場地類型",
+      "indoor": "室內",
+      "outdoor": "戶外",
+      "cost": "費用",
+      "free": "免費",
+      "paid": "收費"
+    },
+    "locations": {
+      "central": "中環",
+      "tsimShaTsui": "尖沙咀",
+      "causewayBay": "銅鑼灣",
+      "westKowloon": "西九"
+    }
+  },
+  "common": {
+    "free": "免費",
+    "location": "地點",
+    "date": "日期",
+    "time": "時間",
+    "price": "價格",
+    "category": "類別",
+    "loading": "載入中...",
+    "error": "錯誤",
+    "success": "成功",
+    "cancel": "取消",
+    "confirm": "確認",
+    "save": "儲存",
+    "edit": "編輯",
+    "delete": "刪除",
+    "search": "搜尋",
+    "filter": "篩選",
+    "sort": "排序",
+    "view": "檢視",
+    "close": "關閉",
+    "back": "返回",
+    "next": "下一步",
+    "previous": "上一步",
+    "submit": "提交",
+    "reset": "重設",
+    "retry": "重試"
+  },
+  "weather": {
+    "title": "天氣中心",
+    "currentWeather": "目前天氣",
+    "forecast": "天氣預報",
+    "temperature": "溫度",
+    "humidity": "濕度",
+    "windSpeed": "風速",
+    "precipitation": "降雨機率",
+    "feelsLike": "體感溫度",
+    "uvIndex": "紫外線指數",
+    "airQuality": "空氣品質",
+    "refresh": "刷新天氣",
+    "loadError": "無法載入天氣資料"
+  },
+  "events": {
+    "title": "活動標題",
+    "description": "活動描述",
+    "location": "活動地點",
+    "date": "活動日期",
+    "time": "活動時間",
+    "price": "活動價格",
+    "category": "活動類別",
+    "organizer": "主辦單位",
+    "capacity": "人數限制",
+    "bookNow": "立即預訂",
+    "share": "分享",
+    "favorite": "收藏",
+    "report": "檢舉"
+  },
+  "chat": {
+    "title": "AI 助手",
+    "placeholder": "詢問行程相關問題...",
+    "send": "發送",
+    "typing": "正在輸入...",
+    "thinking": "思考中...",
+    "error": "發生錯誤，請重試",
+    "voiceInput": "語音輸入",
+    "voiceOutput": "語音輸出",
+    "welcomeMessage": "有什麼可以幫您的嗎？",
+    "minimizeChat": "最小化聊天",
+    "expandChat": "展開聊天",
+    "newChat": "新對話",
+    "clearHistory": "清除對話記錄"
+  },
+  "language": {
+    "switch": "切換語言",
+    "traditionalChinese": "繁體中文",
+    "simplifiedChinese": "簡體中文", 
+    "english": "English"
+  },
+  "map": {
+    "title": "地圖與路線",
+    "search": "搜尋地點",
+    "route": "路線",
+    "hideRoute": "隱藏路線",
+    "showRoute": "顯示路線",
+    "rainAvoidance": "避雨模式",
+    "hideRainAvoidance": "關閉避雨模式",
+    "showRainAvoidance": "開啟避雨模式",
+    "accessibility": "無障礙模式",
+    "hideAccessibility": "關閉無障礙模式",
+    "showAccessibility": "開啟無障礙模式",
+    "luggageStorage": "行李寄存點",
+    "hideLuggageStorage": "隱藏行李寄存點",
+    "showLuggageStorage": "顯示行李寄存點"
+  },
+  "itinerary": {
+    "title": "行程",
+    "startDate": "開始日期",
+    "endDate": "結束日期",
+    "day": "第{{day}}天",
+    "noArrangements": "第{{day}}天暫無安排",
+    "addActivity": "點擊 + 按鈕添加活動",
+    "addToItinerary": "加入行程",
+    "addedToItinerary": "已加入行程",
+    "route": "行程路線"
+  },
+  "eventModal": {
+    "title": "新增活動",
+    "eventName": "活動名稱",
+    "location": "地點",
+    "enterEventName": "輸入活動名稱",
+    "enterLocation": "輸入地點",
+    "saveEvent": "儲存活動",
+    "nameRequired": "活動名稱不能為空",
+    "locationRequired": "地點不能為空",
+    "startTimeRequired": "開始時間不能為空",
+    "endTimeRequired": "結束時間不能為空",
+    "endTimeAfterStart": "結束時間必須晚於開始時間",
+    "timeConflict": "與現有活動 \"{{eventName}}\" 時間衝突 ({{startTime}} - {{endTime}})"
+  },
+  "eventCard": {
+    "addToSchedule": "加入行程",
+    "weatherRiskLow": "天氣風險:低",
+    "weatherRiskMedium": "天氣風險:中"
+  }
+}

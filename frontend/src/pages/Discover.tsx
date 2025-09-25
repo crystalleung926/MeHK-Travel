@@ -1,8 +1,10 @@
 import React, { useState, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { events, categories, filterEvents } from '../data/events';
 import type { Event as EventType } from '../models/Event';
 
 const Discover: React.FC = () => {
+  const { t } = useTranslation();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [filters, setFilters] = useState({
     dateRange: { start: '', end: '' },
@@ -32,7 +34,7 @@ const Discover: React.FC = () => {
       <section className="glass-card">
         <h2 className="section-title">
           <span className="icon">⭐</span>
-          精選與趨勢
+          {t('discover.featured')}
         </h2>
         <div className="featured-grid">
           {featuredEvents.map((event: EventType) => (
@@ -54,7 +56,7 @@ const Discover: React.FC = () => {
                 </p>
                 <div className="event-tags">
                   <span className="tag category-tag">{event.category}</span>
-                  {event.isFree && <span className="tag free-tag">免費</span>}
+                  {event.isFree && <span className="tag free-tag">{t('common.free')}</span>}
                   <span className="tag price-tag">HK${event.price}</span>
                 </div>
               </div>
@@ -63,7 +65,7 @@ const Discover: React.FC = () => {
         </div>
         {filteredEvents.length === 0 && (
           <div className="empty-state">
-            <p>沒有找到符合條件的活動</p>
+            <p>{t('discover.noEventsFound')}</p>
           </div>
         )}
       </section>
@@ -72,7 +74,7 @@ const Discover: React.FC = () => {
       <section className="glass-card">
         <h2 className="section-title">
           <span className="icon">📂</span>
-          類別瀏覽
+          {t('discover.categories')}
         </h2>
         <div className="category-grid">
           {categories.map((category: any) => (
@@ -95,7 +97,7 @@ const Discover: React.FC = () => {
       <section className="glass-card">
         <h2 className="section-title">
           <span className="icon">🗺️</span>
-          地圖檢索
+          {t('discover.mapSearch')}
         </h2>
         <div className="map-container">
           <iframe
@@ -112,11 +114,11 @@ const Discover: React.FC = () => {
         <div className="map-controls">
           <button className="map-control-btn" onClick={() => window.open('https://maps.google.com/maps?q=Central+Hong Kong', '_blank')}>
             <span className="icon">📍</span>
-            在 Google Maps 中開啟
+            {t('discover.openInGoogleMaps')}
           </button>
           <button className="map-control-btn">
             <span className="icon">🔍</span>
-            搜尋附近
+            {t('discover.searchNearby')}
           </button>
         </div>
       </section>
@@ -125,11 +127,11 @@ const Discover: React.FC = () => {
       <section className="glass-card">
         <h2 className="section-title">
           <span className="icon">🔍</span>
-          高級篩選
+          {t('discover.advancedFilters')}
         </h2>
         <div className="filter-grid">
           <div className="filter-group">
-            <label>開始日期</label>
+            <label>{t('discover.filters.startDate')}</label>
             <input 
               type="date" 
               className="form-input"
@@ -138,7 +140,7 @@ const Discover: React.FC = () => {
             />
           </div>
           <div className="filter-group">
-            <label>結束日期</label>
+            <label>{t('discover.filters.endDate')}</label>
             <input 
               type="date" 
               className="form-input"
@@ -147,54 +149,54 @@ const Discover: React.FC = () => {
             />
           </div>
           <div className="filter-group">
-            <label>地區</label>
+            <label>{t('discover.filters.location')}</label>
             <select 
               className="form-select"
               value={filters.location}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFilterChange('location', e.target.value)}
             >
-              <option value="">所有地區</option>
-              <option value="中環">中環</option>
-              <option value="尖沙咀">尖沙咀</option>
-              <option value="銅鑼灣">銅鑼灣</option>
-              <option value="西九">西九</option>
+              <option value="">{t('discover.filters.allLocations')}</option>
+              <option value="中環">{t('discover.locations.central')}</option>
+              <option value="尖沙咀">{t('discover.locations.tsimShaTsui')}</option>
+              <option value="銅鑼灣">{t('discover.locations.causewayBay')}</option>
+              <option value="西九">{t('discover.locations.westKowloon')}</option>
             </select>
           </div>
           <div className="filter-group">
-            <label>場地類型</label>
+            <label>{t('discover.filters.venueType')}</label>
             <div className="checkbox-group">
               <label>
                 <input 
                   type="checkbox" 
                   checked={filters.isOutdoor === false}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('isOutdoor', e.target.checked ? false : undefined)}
-                /> 室內
+                /> {t('discover.filters.indoor')}
               </label>
               <label>
                 <input 
                   type="checkbox"
                   checked={filters.isOutdoor === true}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('isOutdoor', e.target.checked ? true : undefined)}
-                /> 戶外
+                /> {t('discover.filters.outdoor')}
               </label>
             </div>
           </div>
           <div className="filter-group">
-            <label>費用</label>
+            <label>{t('discover.filters.cost')}</label>
             <div className="checkbox-group">
               <label>
                 <input 
                   type="checkbox"
                   checked={filters.isFree === true}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('isFree', e.target.checked ? true : undefined)}
-                /> 免費
+                /> {t('discover.filters.free')}
               </label>
               <label>
                 <input 
                   type="checkbox"
                   checked={filters.isFree === false}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('isFree', e.target.checked ? false : undefined)}
-                /> 收費
+                /> {t('discover.filters.paid')}
               </label>
             </div>
           </div>
@@ -208,7 +210,7 @@ const Discover: React.FC = () => {
             isOutdoor: undefined,
           })}
         >
-          清除篩選
+          {t('discover.clearFilters')}
         </button>
       </section>
     </div>

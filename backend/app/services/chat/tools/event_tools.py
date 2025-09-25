@@ -8,9 +8,12 @@ logger = logging.getLogger(__name__)
 
 @tool
 def search_hk_events_tool(query: str = "香港活動", event_type: str = "all", date: str = None) -> str:
-    """Search for events, festivals, and activities in Hong Kong
+    """Search for existing events, festivals, and activities in Hong Kong
     
-    IMPORTANT: This tool first searches the internet for real-time events, then falls back to Milvus database.
+    IMPORTANT: Use this tool when users want to DISCOVER existing events, not when they want to create their own event.
+    Use this when users ask "what events are happening", "find events", "search for activities", or want to discover events.
+    
+    This tool first searches the internet for real-time events, then falls back to Milvus database.
     Queries can be in English or Traditional Chinese.
     
     Args:
@@ -123,9 +126,12 @@ def search_hk_events_tool(query: str = "香港活動", event_type: str = "all", 
 
 @tool
 def search_events_by_description_tool(description: str, top_k: int = 5) -> str:
-    """Search for events using natural language description
+    """Search for existing events using natural language description
     
-    IMPORTANT: This tool first searches the internet for real-time events, then falls back to Milvus database.
+    IMPORTANT: Use this tool when users want to DISCOVER existing events, not when they want to create their own event.
+    Use this when users ask "what events are happening", "find events", "search for activities", or want to discover events.
+    
+    This tool first searches the internet for real-time events, then falls back to Milvus database.
     Descriptions can be in English or Traditional Chinese.
     
     Args:

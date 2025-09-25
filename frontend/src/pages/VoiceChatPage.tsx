@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import VoiceRecorder from '../components/VoiceRecorder';
+import VoiceRecorder from '../components/chat/VoiceRecorder';
 import { MessageCircle, Languages, Clock, CheckCircle, XCircle } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 interface VoiceResult {
   user_id: string;
@@ -201,9 +203,29 @@ const VoiceChatPage: React.FC = () => {
                     {result.final_response && (
                       <div className="mb-4">
                         <h4 className="text-sm font-medium text-gray-700 mb-2">AI Response:</h4>
-                        <p className="text-sm bg-green-50 p-3 rounded border">
-                          {result.final_response}
-                        </p>
+                        <div className="text-sm bg-green-50 p-3 rounded border">
+                          <div className="prose prose-sm max-w-none">
+                            <ReactMarkdown 
+                              remarkPlugins={[remarkGfm]}
+                              components={{
+                                p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                                ul: ({ children }) => <ul className="list-disc list-inside mb-2">{children}</ul>,
+                                ol: ({ children }) => <ol className="list-decimal list-inside mb-2">{children}</ol>,
+                                li: ({ children }) => <li className="mb-1">{children}</li>,
+                                strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+                                em: ({ children }) => <em className="italic">{children}</em>,
+                                code: ({ children }) => <code className="bg-gray-200 px-1 py-0.5 rounded text-xs font-mono">{children}</code>,
+                                pre: ({ children }) => <pre className="bg-gray-200 p-2 rounded text-xs font-mono overflow-x-auto">{children}</pre>,
+                                blockquote: ({ children }) => <blockquote className="border-l-4 border-gray-300 pl-4 italic">{children}</blockquote>,
+                                h1: ({ children }) => <h1 className="text-lg font-bold mb-2">{children}</h1>,
+                                h2: ({ children }) => <h2 className="text-base font-bold mb-2">{children}</h2>,
+                                h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
+                              }}
+                            >
+                              {result.final_response}
+                            </ReactMarkdown>
+                          </div>
+                        </div>
                       </div>
                     )}
 

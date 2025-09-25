@@ -10,6 +10,7 @@ from app.routes.place import place_bp
 from app.routes.chat import chat_bp
 from app.routes.weather import weather_bp
 from app.routes.places import places_bp
+from app.routes.location_permission import location_permission_bp
 from app.services.scheduler_service import scheduler
 
 def create_app() -> Flask:
@@ -38,6 +39,7 @@ def create_app() -> Flask:
     app.register_blueprint(chat_bp, url_prefix="/api/v1/chat")
     app.register_blueprint(weather_bp, url_prefix="/api/v1/weather")
     app.register_blueprint(places_bp, url_prefix="/api/v1/places")
+    app.register_blueprint(location_permission_bp, url_prefix="/api/v1")
     
     # Start background scheduler
     scheduler.start()
