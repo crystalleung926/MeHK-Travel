@@ -145,6 +145,7 @@ const EventsSection: React.FC<EventsSectionProps> = ({
     setDateRange: onSetDateRange,
     setCurrentDay: onSetCurrentDay,
     removePlannedEvent,
+    updatePlannedEvent,
     handleReorderEvents: onReorderEvents
   } = useScheduleStore();
 
@@ -177,14 +178,6 @@ const EventsSection: React.FC<EventsSectionProps> = ({
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<any>(null);
 
-  // Event handlers
-  const onEditEvent = (eventId: string) => {
-    const event = getEventsForCurrentDay().find(e => e.id === eventId);
-    if (event) {
-      setEditingEvent(event);
-      setIsEditModalOpen(true);
-    }
-  };
 
   const onDeleteEvent = (eventId: string) => {
     removePlannedEvent(eventId);
@@ -259,9 +252,24 @@ const EventsSection: React.FC<EventsSectionProps> = ({
     }
   };
 
-  const handleSaveEdit = (_eventData: EventFormData) => {
-    if (editingEvent) {
-      onEditEvent(editingEvent.id);
+  const handleSaveEdit = (formData: EventFormData) => {
+    if (editingEvent && editingEvent.id) {
+      updatePlannedEvent(editingEvent.id, {
+        name: formData.name,
+        description: formData.description,
+        location: formData.location,
+        startTime: formData.startTime,
+        endTime: formData.endTime,
+        price: formData.price,
+        event_type: formData.event_type,
+        category: formData.category,
+        url: formData.url,
+        image: formData.image,
+        isFree: formData.isFree,
+        isOutdoor: formData.isOutdoor,
+        isIndoor: formData.isIndoor,
+        coordinates: formData.coordinates
+      });
       setIsEditModalOpen(false);
       setEditingEvent(null);
     }

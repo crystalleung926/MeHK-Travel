@@ -37,16 +37,24 @@ export const GoogleMap: React.FC<GoogleMapProps> = ({
     // Initialize controller first
     initializeController();
     
-    if (mapRef.current && !isInitialized && mapController) {
-      initializeMap(mapRef.current, mapOptions)
-        .then(() => {
-          if (onMapReady && mapController) {
-            onMapReady(mapController);
-          }
-        })
-        .catch(error => {
-          console.error('Failed to initialize map:', error);
-        });
+    if (mapRef.current && mapController) {
+      // Check if map is already initialized for this container
+      const currentContainer = mapController.getContainer();
+      
+      if (!isInitialized || currentContainer !== mapRef.current) {
+        initializeMap(mapRef.current, mapOptions)
+          .then(() => {
+            if (onMapReady && mapController) {
+              onMapReady(mapController);
+            }
+          })
+          .catch(error => {
+            console.error('Failed to initialize map:', error);
+          });
+      } else if (onMapReady && mapController) {
+        // Map is already initialized, just call the callback
+        onMapReady(mapController);
+      }
     }
   }, [initializeController, initializeMap, isInitialized, mapController, mapOptions, onMapReady]);
 

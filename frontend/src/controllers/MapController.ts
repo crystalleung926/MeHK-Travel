@@ -81,6 +81,7 @@ export class MapController {
   private directionsService: google.maps.DirectionsService | null = null;
   private isInitialized = false;
   private apiKey: string;
+  private container: HTMLElement | null = null;
   private shelterPoints: ShelterPoint[] = [];
   private attractionMetroMappings: AttractionMetroMapping[] = [];
   private accessibilityFacilities: AccessibilityFacility[] = [];
@@ -392,8 +393,8 @@ export class MapController {
    * Initialize the Google Map
    */
   async initializeMap(container: HTMLElement, options: MapControllerOptions): Promise<void> {
-    if (this.isInitialized) {
-      console.warn('Map is already initialized');
+    if (this.isInitialized && this.container === container) {
+      console.warn('Map is already initialized for this container');
       return;
     }
 
@@ -429,6 +430,7 @@ export class MapController {
         });
         this.directionsRenderer.setMap(this.map);
 
+        this.container = container;
         this.isInitialized = true;
     } catch (error) {
       console.error('Error initializing Google Maps:', error);
@@ -441,6 +443,13 @@ export class MapController {
    */
   isMapInitialized(): boolean {
     return this.isInitialized && this.map !== null;
+  }
+
+  /**
+   * Get the current container element
+   */
+  getContainer(): HTMLElement | null {
+    return this.container;
   }
 
   /**
@@ -995,6 +1004,7 @@ export class MapController {
     this.map = null;
     this.directionsRenderer = null;
     this.directionsService = null;
+    this.container = null;
     this.isInitialized = false;
   }
 }

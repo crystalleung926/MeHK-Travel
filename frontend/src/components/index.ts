@@ -17,11 +17,13 @@ export { default as EventModal } from './event/EventModal'
 export { default as EventSelectionModal } from './event/EventSelectionModal'
 export { default as EventsSection } from './event/EventsSection'
 export { default as MobileEventsSection } from './event/MobileEventsSection'
+export { default as TransportationInfo } from './event/TransportationInfo'
 
 // Chat Components
 export { default as DraggableChatButton } from './chat/DraggableChatButton'
 export { default as ChatSection } from './chat/ChatSection'
 export { default as VoiceRecorder } from './chat/VoiceRecorder'
+export { default as HumanInterventionCard } from './chat/HumanInterventionCard'
 
 // Map Components
 export { default as MapSection } from './map/MapSection'
@@ -29,3 +31,10 @@ export { default as GoogleMap } from './map/GoogleMap'
 export { default as MapSearch } from './map/MapSearch'
 export { default as MapHeader } from './map/MapHeader'
 export { default as PlaceCard } from './map/PlaceCard'
+
+// AI Router Components
+export { default as VoiceRecordingButton } from './aiRouter/VoiceRecordingButton'
+export { default as RecommendationCards } from './aiRouter/RecommendationCards'
+export { default as StatusPanel } from './aiRouter/StatusPanel'
+export { default as RecordingIndicator } from './aiRouter/RecordingIndicator'
+export { default as MessageDrawer } from './aiRouter/MessageDrawer'

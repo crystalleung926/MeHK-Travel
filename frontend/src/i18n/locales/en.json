@@ -12,6 +12,7 @@
     "itinerary": "Trip Planning",
     "bottomNav": {
       "discover": "Discover",
+      "aiRouter": "AI Router",
       "search": "Search",
       "aiPlanner": "AI Trip",
       "tickets": "Tickets",

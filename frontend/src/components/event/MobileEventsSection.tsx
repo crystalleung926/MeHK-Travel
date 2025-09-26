@@ -81,7 +81,8 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
         isIndoor: event.isIndoor || false,
         coordinates: event.coordinates
       };
-      setEditingEvent(initialData);
+      // Store both the event and the initial data
+      setEditingEvent({ ...event, initialData });
       setIsEditModalOpen(true);
     }
   };
@@ -91,7 +92,7 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
   };
 
   const handleSaveEdit = (formData: EventFormData) => {
-    if (editingEvent) {
+    if (editingEvent && editingEvent.id) {
       updatePlannedEvent(editingEvent.id, {
         name: formData.name,
         description: formData.description,
@@ -105,6 +106,7 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
         image: formData.image,
         isFree: formData.isFree,
         isOutdoor: formData.isOutdoor,
+        isIndoor: formData.isIndoor,
         coordinates: formData.coordinates
       });
     }

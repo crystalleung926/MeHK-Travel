@@ -83,6 +83,38 @@ export const isGeolocationSupported = (): boolean => {
 };
 
 /**
+ * Check if location permission is already granted
+ * @returns Promise<boolean> indicating if permission is granted
+ */
+export const checkLocationPermission = async (): Promise<boolean> => {
+  if (!navigator.geolocation) {
+    return false;
+  }
+
+  return new Promise((resolve) => {
+    // Try to get current position with a very short timeout
+    // If it succeeds, permission is granted
+    navigator.geolocation.getCurrentPosition(
+      () => resolve(true),
+      (error) => {
+        // If permission is denied, we know the user has been asked before
+        if (error.code === error.PERMISSION_DENIED) {
+          resolve(false);
+        } else {
+          // Other errors might mean permission is granted but location unavailable
+          resolve(true);
+        }
+      },
+      {
+        timeout: 1000,
+        maximumAge: 60000, // 1 minute
+        enableHighAccuracy: false
+      }
+    );
+  });
+};
+
+/**
  * Get the current location with retry mechanism
  * @param maxRetries - Maximum number of retry attempts
  * @param retryDelay - Delay between retries in milliseconds

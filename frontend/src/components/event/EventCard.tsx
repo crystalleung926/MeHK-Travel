@@ -1,6 +1,7 @@
 import React from 'react';
 import { Calendar, MapPin, Clock, DollarSign, ExternalLink, CalendarPlus, Edit, Trash2, Home } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import TransportationInfo from './TransportationInfo';
 
 export interface EventData {
   event_id?: string;
@@ -11,7 +12,7 @@ export interface EventData {
   time_start?: string;
   time_end?: string;
   location: string;
-  price: number;
+  price: number | string;
   directions?: string;
   url?: string;
   description?: string;
@@ -30,7 +31,6 @@ interface EventCardProps {
   onEditEvent?: (event: EventData) => void;
   onDeleteEvent?: (event: EventData) => void;
   className?: string;
-  showActions?: boolean;
 }
 
 const EventCard: React.FC<EventCardProps> = ({
@@ -38,8 +38,7 @@ const EventCard: React.FC<EventCardProps> = ({
   onAddToSchedule,
   onEditEvent,
   onDeleteEvent,
-  className = "",
-  showActions = true
+  className = ""
 }) => {
   const { t } = useTranslation();
   const formatDate = (dateString: string) => {
@@ -81,9 +80,12 @@ const EventCard: React.FC<EventCardProps> = ({
     }
   };
 
-  const formatPrice = (price: number) => {
-    if (price === 0) return t('common.free');
-    return `HKD ${price.toFixed(2)}`;
+  const formatPrice = (price: number | string) => {
+    // Convert to number if it's a string
+    const numericPrice = typeof price === 'string' ? parseFloat(price) : price;
+    
+    if (numericPrice === 0 || isNaN(numericPrice)) return t('common.free');
+    return `HKD ${numericPrice.toFixed(2)}`;
   };
 
   const getEventTypeColor = (eventType: string) => {
@@ -161,37 +163,12 @@ const EventCard: React.FC<EventCardProps> = ({
                 <span className={`px-2 py-1 rounded-full text-xs font-medium ${getEventTypeColor(event.event_type)}`}>
                   {event.event_type.charAt(0).toUpperCase() + event.event_type.slice(1)}
                 </span>
-                {event.event_id && (
-                  <span className="text-xs text-gray-500">
-                    ID: {event.event_id}
-                  </span>
-                )}
+                
               </div>
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            {showActions && (
-              <>
-                {onEditEvent && (
-                  <button
-                    onClick={handleEditEvent}
-                    className="p-2 text-gray-400 hover:text-orange-500 transition-colors"
-                    title="Edit event"
-                  >
-                    <Edit className="w-4 h-4" />
-                  </button>
-                )}
-                {onDeleteEvent && (
-                  <button
-                    onClick={handleDeleteEvent}
-                    className="p-2 text-gray-400 hover:text-red-500 transition-colors"
-                    title="Delete event"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </>
-            )}
+          
             {event.url && (
               <a
                 href={event.url}
@@ -247,12 +224,9 @@ const EventCard: React.FC<EventCardProps> = ({
           </span>
         </div>
 
-        {/* Directions */}
+        {/* Transportation Information */}
         {event.directions && (
-          <div className="text-sm text-gray-600">
-            <p className="font-medium text-gray-700 mb-1">Directions:</p>
-            <p className="text-gray-600">{event.directions}</p>
-          </div>
+          <TransportationInfo directions={event.directions} />
         )}
 
         {/* Description */}
@@ -276,13 +250,6 @@ const EventCard: React.FC<EventCardProps> = ({
           </button>
         </div>
       </div>
-
-      {/* Footer */}
-      {event.created_at && (
-        <div className="px-4 py-2 bg-gray-100 text-xs text-gray-500 text-center">
-          Created: {new Date(event.created_at).toLocaleString()}
-        </div>
-      )}
     </div>
   );
 };

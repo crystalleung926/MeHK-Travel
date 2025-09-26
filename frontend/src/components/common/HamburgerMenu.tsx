@@ -8,9 +8,9 @@ const HamburgerMenu: React.FC = () => {
 
   const navItems = [
     { path: '/discover', icon: '🎭', label: '探索' },
-    { path: '/search', icon: '🔍', label: '搜尋' },
+    { path: '/ai-router', icon: '🗺️', label: 'AI 導航' },
     { path: '/ai-planner', icon: '🤖', label: 'AI 行程' },
-    { path: '/tickets', icon: '🎫', label: '票券' },
+    { path: '/search', icon: '🔍', label: '搜尋' },
     { path: '/weather', icon: '⛅', label: '天氣' }
   ];
 

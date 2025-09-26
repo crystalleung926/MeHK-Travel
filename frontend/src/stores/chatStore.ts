@@ -1,23 +1,29 @@
 import { create } from 'zustand';
 import { ChatService } from '../services/ChatService';
 import type { ChatMessage, StreamingMessage, ChatState } from '../services/ChatService';
+import { checkLocationPermission } from '../utils/locationUtils';
 
 interface ChatStoreState extends ChatState {
   // Input state
   chatInput: string;
   
+  // Location permission state
+  locationPermissionGranted: boolean | null;
+  
   // Actions
   addUserMessage: (content: string) => void;
-  sendMessage: (content: string, metadata?: any) => Promise<void>;
+  sendMessage: (content: string) => Promise<void>;
   handleStreamingMessage: (message: StreamingMessage) => void;
   handleLocationPermissionResponse: (granted: boolean) => Promise<void>;
+  checkLocationPermissionStatus: () => Promise<void>;
   clearMessages: () => void;
   setChatInput: (input: string) => void;
   cleanup: () => void;
   
   // Internal state
-  currentMessageMetadata: any;
   currentStreamingMessageId: string | null;
+  userId: string;
+  sessionId: string;
 }
 
 export const useChatStore = create<ChatStoreState>((set, get) => ({
@@ -30,8 +36,10 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
   currentStatus: '',
   error: null,
   chatInput: '',
-  currentMessageMetadata: {},
   currentStreamingMessageId: null,
+  userId: `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+  sessionId: `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+  locationPermissionGranted: null,
   
   // Add user message
   addUserMessage: (content: string) => {
@@ -48,13 +56,9 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
   },
   
   // Send message
-  sendMessage: async (content: string, metadata: any = {}) => {
+  sendMessage: async (content: string) => {
     console.log('📤 ChatStore: Starting sendMessage with content:', content);
-    const { addUserMessage, currentMessageMetadata } = get();
-    
-    // Store metadata for this message
-    const messageMetadata = { ...currentMessageMetadata, ...metadata };
-    set({ currentMessageMetadata: messageMetadata });
+    const { addUserMessage } = get();
     
     // Add user message
     addUserMessage(content);
@@ -77,12 +81,12 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
       const state = get();
       console.log('📊 ChatStore: Current state:', { conversationId: state.conversationId });
       
-      // Use the processTextStream method
+      // Use the processTextStream method with stored IDs
       console.log('🌊 ChatStore: Starting processTextStream...');
       for await (const message of chatService.processTextStream(
         content,
-        'user123', // Default user ID
-        'session456', // Default session ID
+        state.userId,
+        state.sessionId,
         state.conversationId
       )) {
         console.log('📨 ChatStore: Received streaming message:', message);
@@ -104,6 +108,16 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
   handleStreamingMessage: (message: StreamingMessage) => {
     const { messages, streamingResponse, currentStreamingMessageId } = get();
     
+    console.log('🔄 ChatStore: handleStreamingMessage called:', {
+      type: message.type,
+      currentStreamingMessageId,
+      messagesCount: messages.length,
+      hasContent: !!message.content,
+      hasInterventionRequired: !!(message as any).intervention_required,
+      hasInterventionData: !!(message as any).intervention_data,
+      hasHumanIntervention: !!(message as any).humanIntervention
+    });
+    
     if (message.type === 'text') {
       // Create streaming message if it doesn't exist
       if (!currentStreamingMessageId) {
@@ -116,6 +130,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
           metadata: { is_complete: false }
         };
         
+        console.log('🆕 ChatStore: Creating new streaming message:', streamingMessageId);
         set({
           messages: [...messages, streamingMessage],
           currentStreamingMessageId: streamingMessageId,
@@ -124,6 +139,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
       } else {
         // Update existing streaming message
         const newContent = streamingResponse + (message.content || '');
+        console.log('📝 ChatStore: Updating existing streaming message:', currentStreamingMessageId);
         set({
           streamingResponse: newContent,
           messages: messages.map(msg => 
@@ -135,16 +151,19 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
       }
     } else if (message.type === 'complete') {
       // Finalize the streaming message
-      const finalContent = (message as any).response || message.content || streamingResponse;
-      const { currentMessageMetadata, currentStreamingMessageId } = get();
+      const finalContent = (message as any).response || streamingResponse || message.content;
+      const { currentStreamingMessageId, messages } = get();
+      
+      console.log('🎯 ChatStore: Completing streaming message:', {
+        currentStreamingMessageId,
+        messagesCount: messages.length,
+        finalContent: finalContent.substring(0, 100),
+        messageMetadata: message.metadata
+      });
       
       if (currentStreamingMessageId) {
         // Update the existing streaming message
-        console.log('🎯 ChatStore: Completing streaming message with metadata:', {
-          currentMessageMetadata,
-          messageMetadata: message.metadata,
-          finalContent: finalContent.substring(0, 100)
-        });
+        console.log('🔄 ChatStore: Updating existing streaming message:', currentStreamingMessageId);
         
         set({
           messages: messages.map(msg => 
@@ -155,7 +174,6 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
                   metadata: {
                     ...msg.metadata,
                     ...message.metadata,
-                    ...currentMessageMetadata,
                     is_complete: true
                   }
                 }
@@ -165,40 +183,111 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
           isProcessing: false,
           currentStatus: '',
           conversationId: (message as any).conversationId || get().conversationId,
-          currentMessageMetadata: {},
           currentStreamingMessageId: null
         });
       } else {
-        // Create new complete message if no streaming message exists
-        const assistantMessage: ChatMessage = {
-          id: `assistant_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-          role: 'assistant',
-          content: finalContent,
-          timestamp: new Date().toISOString(),
-          metadata: {
-            ...message.metadata,
-            ...currentMessageMetadata,
-            is_complete: true
-          }
-        };
+        // Check if there's already a recent assistant message we should update
+        const lastAssistantMessage = messages.filter(msg => msg.role === 'assistant').pop();
         
-        set({
-          messages: [...messages, assistantMessage],
-          streamingResponse: '',
-          isProcessing: false,
-          currentStatus: '',
-          conversationId: (message as any).conversationId || get().conversationId,
-          currentMessageMetadata: {},
-          currentStreamingMessageId: null
-        });
+        if (lastAssistantMessage && !lastAssistantMessage.metadata?.is_complete) {
+          // Update the last assistant message instead of creating a new one
+          console.log('🔄 ChatStore: Updating last assistant message:', lastAssistantMessage.id);
+          
+          set({
+            messages: messages.map(msg => 
+              msg.id === lastAssistantMessage.id 
+                ? { 
+                    ...msg, 
+                    content: finalContent,
+                    metadata: {
+                      ...msg.metadata,
+                      ...message.metadata,
+                      is_complete: true
+                    }
+                  }
+                : msg
+            ),
+            streamingResponse: '',
+            isProcessing: false,
+            currentStatus: '',
+            conversationId: (message as any).conversationId || get().conversationId,
+            currentStreamingMessageId: null
+          });
+        } else {
+          // Create new complete message if no streaming message exists
+          console.log('🆕 ChatStore: Creating new complete message');
+          
+          const assistantMessage: ChatMessage = {
+            id: `assistant_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            role: 'assistant',
+            content: finalContent,
+            timestamp: new Date().toISOString(),
+            metadata: {
+              ...message.metadata,
+              is_complete: true
+            }
+          };
+          
+          set({
+            messages: [...messages, assistantMessage],
+            streamingResponse: '',
+            isProcessing: false,
+            currentStatus: '',
+            conversationId: (message as any).conversationId || get().conversationId,
+            currentStreamingMessageId: null
+          });
+        }
       }
       
       // Handle human intervention if present
       if ((message as any).humanIntervention) {
         set({ humanIntervention: (message as any).humanIntervention });
       }
+      
+      // Handle intervention_data from backend state
+      if ((message as any).intervention_required && (message as any).intervention_data) {
+        const interventionData = (message as any).intervention_data;
+        const { locationPermissionGranted } = get();
+        
+        console.log('🔍 ChatStore: Processing intervention_data:', interventionData);
+        console.log('🔍 ChatStore: Current locationPermissionGranted:', locationPermissionGranted);
+        
+        // Extract conversation_id from metadata if available
+        const conversationId = (message as any).metadata?.conversation_id || (message as any).conversationId;
+        if (conversationId) {
+          console.log('🔍 ChatStore: Setting conversationId from intervention metadata:', conversationId);
+          set({ conversationId });
+        }
+        
+        set({ 
+          humanIntervention: {
+            type: interventionData.type || 'location_permission',
+            message: interventionData.message || 'I need your input to continue.',
+            destination: interventionData.destination,
+            context: interventionData.context
+          }
+        });
+        
+        console.log('🔍 ChatStore: Set humanIntervention to:', {
+          type: interventionData.type || 'location_permission',
+          message: interventionData.message || 'I need your input to continue.',
+          destination: interventionData.destination,
+          context: interventionData.context
+        });
+        
+        // Don't auto-handle location permission - let user click manually
+        // This gives users control over when to share their location
+      }
     } else if (message.type === 'human_intervention') {
       // Handle human intervention request
+      
+      // Extract conversation_id from metadata if available
+      const conversationId = (message as any).metadata?.conversation_id || (message as any).conversationId;
+      if (conversationId) {
+        console.log('🔍 ChatStore: Setting conversationId from human_intervention metadata:', conversationId);
+        set({ conversationId });
+      }
+      
       set({ 
         humanIntervention: {
           type: (message as any).intervention_type || 'general',
@@ -210,28 +299,19 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
     } else if (message.type === 'status_update') {
       // Handle status updates (tool progress)
       const statusData = (message as any).data;
-      if (statusData && statusData.status) {
-        set({ currentStatus: statusData.status });
-      }
+      console.log('📊 ChatStore: status_update received:', {
+        statusData,
+        currentStreamingMessageId,
+        messagesCount: messages.length
+      });
       
-      // Check if this status update contains structured event data
-      if (statusData && statusData.result && statusData.result.success && statusData.result.event_data) {
-        console.log('🎯 Found structured event data in status_update:', statusData.result.event_data);
-        
-        // Store the event data for when the streaming completes
-        const newMetadata = {
-          eventData: statusData.result.event_data,
-          hasStructuredEvent: true,
-          toolName: statusData.tool_name,
-          success: statusData.result.success
-        };
-        
-        console.log('🎯 ChatStore: Setting currentMessageMetadata:', newMetadata);
-        set({ currentMessageMetadata: newMetadata });
+      if (statusData && statusData.message) {
+        set({ currentStatus: statusData.message });
       }
     } else if (message.type === 'error') {
+      console.error('❌ ChatStore: Error message received:', message);
       set({
-        error: message.content || 'An error occurred',
+        error: message.message || message.content || 'An error occurred',
         isProcessing: false,
         currentStatus: '',
         streamingResponse: ''
@@ -241,11 +321,16 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
   
   // Handle location permission response
   handleLocationPermissionResponse: async (granted: boolean) => {
-    const { humanIntervention, conversationId } = get();
+    const { humanIntervention, conversationId, locationPermissionGranted } = get();
     
     if (!humanIntervention || !conversationId) {
       set({ error: 'Conversation ID is missing for location request.' });
       return;
+    }
+    
+    // If permission is already granted, automatically proceed
+    if (locationPermissionGranted === true && granted) {
+      console.log('📍 Location permission already granted, proceeding automatically');
     }
     
     try {
@@ -268,6 +353,18 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
     }
   },
   
+  // Check location permission status
+  checkLocationPermissionStatus: async () => {
+    try {
+      const granted = await checkLocationPermission();
+      set({ locationPermissionGranted: granted });
+      console.log('📍 Location permission status:', granted);
+    } catch (error) {
+      console.error('Error checking location permission:', error);
+      set({ locationPermissionGranted: false });
+    }
+  },
+  
   // Clear messages
   clearMessages: () => {
     set({
@@ -276,8 +373,10 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
       error: null,
       conversationId: null,
       humanIntervention: null,
-      currentMessageMetadata: {},
-      chatInput: ''
+      chatInput: '',
+      userId: `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      sessionId: `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      locationPermissionGranted: null
     });
   },
   

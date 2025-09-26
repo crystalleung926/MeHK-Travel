@@ -8,9 +8,9 @@ const BottomNavigation: React.FC = () => {
 
   const navItems = [
     { path: '/discover', icon: '🎭', label: t('navigation.bottomNav.discover') },
-    { path: '/search', icon: '🔍', label: t('navigation.bottomNav.search') },
+    { path: '/ai-router', icon: '🗺️', label: t('navigation.bottomNav.aiRouter') },
     { path: '/ai-planner', icon: '🤖', label: t('navigation.bottomNav.aiPlanner') },
-    { path: '/tickets', icon: '🎫', label: t('navigation.bottomNav.tickets') },
+    { path: '/search', icon: '🔍', label: t('navigation.bottomNav.search') },
     { path: '/weather', icon: '⛅', label: t('navigation.bottomNav.weather') }
   ];
 

@@ -225,3 +225,4 @@ export const useMapStore = create<MapState>((set, get) => ({
     return mapController ? mapController.getLuggageStorageByType(type as any) : [];
   },
 }));
+

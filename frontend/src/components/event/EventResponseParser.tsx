@@ -36,11 +36,44 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
     try {
       console.log('🔍 EventResponseParser: parseEventFromContent called with:', { content: content.substring(0, 100), metadata });
       
-      // First check if we have structured event data in metadata
+      // PRIORITY 1: Check if we have structured event data in metadata
       if (metadata && metadata.hasStructuredEvent && metadata.eventData) {
         console.log('🎯 Using structured event data from metadata:', metadata.eventData);
         return metadata.eventData as EventData;
       }
+      
+      // PRIORITY 2: Check if metadata contains events array in state_data
+      if (metadata && metadata.state_data && metadata.state_data.events && metadata.state_data.events.length > 0) {
+        console.log('🎯 Using event data from state_data.events:', metadata.state_data.events[0]);
+        return metadata.state_data.events[0] as EventData;
+      }
+      
+      // PRIORITY 3: Check if metadata contains event data in state_data.event_data
+      if (metadata && metadata.state_data && metadata.state_data.event_data) {
+        console.log('🎯 Using event data from state_data.event_data:', metadata.state_data.event_data);
+        return metadata.state_data.event_data as EventData;
+      }
+      
+      // PRIORITY 4: Check if metadata contains event data in tool results
+      if (metadata && metadata.state_data && metadata.state_data.tool_results) {
+        const toolResults = metadata.state_data.tool_results;
+        for (const result of toolResults) {
+          if (result.tool_name === 'create_event_tool') {
+            // Check both result.event_data and raw_result.event_data
+            if (result.result && result.result.event_data) {
+              console.log('🎯 Using event data from tool result.result:', result.result.event_data);
+              return result.result.event_data as EventData;
+            }
+            if (result.raw_result && result.raw_result.event_data) {
+              console.log('🎯 Using event data from tool result.raw_result:', result.raw_result.event_data);
+              return result.raw_result.event_data as EventData;
+            }
+          }
+        }
+      }
+      
+      // FALLBACK: Only parse text if no metadata is available
+      console.log('⚠️ No structured metadata found, falling back to text parsing');
       
       // Try to parse as JSON first
       const jsonMatch = content.match(/\{[\s\S]*\}/);
@@ -59,75 +92,6 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
         }
       }
       
-      // Parse Chinese event creation response
-      if (content.includes('已成功為您建立活動') && content.includes('🎯 **活動詳情**')) {
-        // Extract event information from Chinese formatted text
-        const nameMatch = content.match(/🎉 名稱：(.*?)(?:\n|$)/);
-        const typeMatch = content.match(/🏷️ 類型：(.*?)(?:\n|$)/);
-        const dateMatch = content.match(/📅 日期：(.*?)(?:\n|$)/);
-        const timeMatch = content.match(/🕐 時間：(.*?)(?:\n|$)/);
-        const locationMatch = content.match(/📍 地點：(.*?)(?:\n|$)/);
-        const priceMatch = content.match(/💰 費用：(.*?)(?:\n|$)/);
-        
-        if (nameMatch) {
-          const eventData: EventData = {
-            event_name: nameMatch[1].trim(),
-            event_type: typeMatch ? typeMatch[1].trim().toLowerCase() : 'general',
-            date_start: dateMatch ? dateMatch[1].trim() : '',
-            time_start: timeMatch ? timeMatch[1].trim().split(' - ')[0] : '',
-            time_end: timeMatch ? timeMatch[1].trim().split(' - ')[1] : '',
-            location: locationMatch ? locationMatch[1].trim() : '',
-            price: priceMatch ? parseFloat(priceMatch[1].trim().replace(/[^\d.]/g, '')) || 0 : 0,
-            url: '',
-            description: `活動：${nameMatch[1].trim()}`
-          };
-          return eventData;
-        }
-      }
-      
-      // Try to extract event information from formatted text (English)
-      const eventMatch = content.match(/🎉 \*\*(.*?)\*\*/);
-      if (eventMatch) {
-        let eventName = eventMatch[1];
-        // Remove "Event Created Successfully:" prefix if present
-        if (eventName.startsWith('Event Created Successfully:')) {
-          eventName = eventName.replace('Event Created Successfully:', '').trim();
-        }
-        
-        // Extract other details using regex patterns
-        const typeMatch = content.match(/🏷️ Type: (.*?)(?:\n|$)/);
-        const dateMatch = content.match(/📅 Date: (.*?)(?:\n|$)/);
-        const locationMatch = content.match(/📍 Location: (.*?)(?:\n|$)/);
-        const priceMatch = content.match(/💰 Price: (.*?)(?:\n|$)/);
-        const timeMatch = content.match(/🕐 Time: (.*?)(?:\n|$)/);
-        const endTimeMatch = content.match(/🕕 End Time: (.*?)(?:\n|$)/);
-        const endDateMatch = content.match(/📅 End Date: (.*?)(?:\n|$)/);
-        const directionsMatch = content.match(/🧭 Directions: (.*?)(?:\n|$)/);
-        const urlMatch = content.match(/🔗 More Info: (.*?)(?:\n|$)/);
-        
-        const eventData: EventData = {
-          event_name: eventName,
-          event_type: typeMatch ? typeMatch[1].toLowerCase() : 'general',
-          date_start: dateMatch ? dateMatch[1] : '',
-          location: locationMatch ? locationMatch[1] : '',
-          price: priceMatch ? parsePrice(priceMatch[1]) : 0
-        };
-        
-        if (endDateMatch) eventData.date_end = endDateMatch[1];
-        if (timeMatch) eventData.time_start = timeMatch[1];
-        if (endTimeMatch) eventData.time_end = endTimeMatch[1];
-        if (directionsMatch) eventData.directions = directionsMatch[1];
-        if (urlMatch) eventData.url = urlMatch[1];
-        
-        return eventData;
-      }
-      
-      // Try to extract event information from Chinese itinerary text
-      const chineseEventData = parseChineseItinerary(content);
-      if (chineseEventData) {
-        return chineseEventData;
-      }
-      
       return null;
     } catch (error) {
       console.error('Error parsing event from content:', error);
@@ -135,9 +99,28 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
     }
   };
 
-  // Parse user events list JSON structure
+  // Parse user events list - metadata first approach
   const parseUserEventsFromContent = (content: string): EventData[] => {
     try {
+      // PRIORITY 1: Check metadata for user events
+      if (metadata && metadata.state_data && metadata.state_data.tool_results) {
+        const toolResults = metadata.state_data.tool_results;
+        for (const result of toolResults) {
+          if (result.tool_name === 'get_user_events_list_tool' && result.result && result.result.events) {
+            console.log('🎯 Using user events from tool result metadata:', result.result.events);
+            return normalizeEvents(result.result.events);
+          }
+        }
+      }
+      
+      // PRIORITY 2: Check metadata for events array
+      if (metadata && metadata.events && Array.isArray(metadata.events)) {
+        console.log('🎯 Using events from metadata:', metadata.events);
+        return normalizeEvents(metadata.events);
+      }
+      
+      // FALLBACK: Parse text if no metadata
+      console.log('⚠️ No user events metadata found, falling back to text parsing');
       const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (!jsonMatch) return [];
       const data = JSON.parse(jsonMatch[0]);
@@ -153,9 +136,52 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
     }
   };
 
-  // Parse multi-day plan JSON structure
+  // Parse multi-day plan - metadata first approach
   const parsePlanFromContent = (content: string): EventData[] => {
     try {
+      // PRIORITY 1: Check metadata for plan events
+      if (metadata && metadata.state_data && metadata.state_data.tool_results) {
+        const toolResults = metadata.state_data.tool_results;
+        for (const result of toolResults) {
+          if (result.tool_name === 'trip_planning_tool' && result.result && result.result.days) {
+            console.log('🎯 Using plan events from tool result metadata:', result.result.days);
+            const all: EventData[] = [];
+            for (const day of result.result.days) {
+              if (Array.isArray(day.events)) {
+                const date = day.date || '';
+                for (const ev of day.events) {
+                  all.push(normalizeEvent({ ...ev, date_start: ev.date_start || date }));
+                }
+              }
+            }
+            return all;
+          }
+        }
+      }
+      
+      // PRIORITY 2: Check metadata for plan array
+      if (metadata && metadata.plan && Array.isArray(metadata.plan)) {
+        console.log('🎯 Using plan from metadata:', metadata.plan);
+        return normalizeEvents(metadata.plan);
+      }
+      
+      // PRIORITY 3: Check metadata for days array
+      if (metadata && metadata.days && Array.isArray(metadata.days)) {
+        console.log('🎯 Using days from metadata:', metadata.days);
+        const all: EventData[] = [];
+        for (const day of metadata.days) {
+          if (Array.isArray(day.events)) {
+            const date = day.date || day.day || '';
+            for (const ev of day.events) {
+              all.push(normalizeEvent({ ...ev, date_start: ev.date_start || date }));
+            }
+          }
+        }
+        return all;
+      }
+      
+      // FALLBACK: Parse text if no metadata
+      console.log('⚠️ No plan metadata found, falling back to text parsing');
       const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (!jsonMatch) return [];
       const data = JSON.parse(jsonMatch[0]);
@@ -203,16 +229,27 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
     const lat = coords?.lat ?? coords?.x;
     const lng = coords?.lng ?? coords?.y;
     const coordinates = (typeof lat === 'number' && typeof lng === 'number') ? { x: lat, y: lng } : undefined;
+    
+    // Handle price conversion - keep as string or number depending on original type
+    let price: number | string = 0;
+    if (typeof e.price === 'number') {
+      price = e.price;
+    } else if (typeof e.price === 'string') {
+      // Keep as string if it's already a string, but ensure it's valid
+      const parsedPrice = parseFloat(e.price);
+      price = isNaN(parsedPrice) ? '0' : e.price;
+    }
+    
     return {
       event_id: e.event_id,
       event_name: e.event_name || e.name || 'Planned Event',
       event_type: (e.event_type || e.type || 'general').toString(),
       date_start: e.date_start || e.date || '',
       date_end: e.date_end,
-      time_start: e.time_start || e.startTime,
+      time_start: e.time_start || e.startTime || e.time,
       time_end: e.time_end || e.endTime,
       location: e.location || e.address || '',
-      price: typeof e.price === 'number' ? e.price : 0,
+      price: price,
       directions: e.directions,
       url: e.url,
       description: e.description,
@@ -340,6 +377,30 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
 
   const parseMapControlFromContent = (content: string): any => {
     try {
+      // PRIORITY 1: Check metadata for map control data
+      if (metadata && metadata.state_data && metadata.state_data.tool_results) {
+        const toolResults = metadata.state_data.tool_results;
+        for (const result of toolResults) {
+          if (result.tool_name === 'control_map_tool' && result.result && result.result.action) {
+            console.log('🎯 Using map control from tool result metadata:', result.result);
+            return {
+              action: result.result.action,
+              data: result.result,
+              message: result.result.message || 'Map control action executed'
+            };
+          }
+        }
+      }
+      
+      // PRIORITY 2: Check metadata for map control
+      if (metadata && metadata.mapControl) {
+        console.log('🎯 Using map control from metadata:', metadata.mapControl);
+        return metadata.mapControl;
+      }
+      
+      // FALLBACK: Parse text if no metadata
+      console.log('⚠️ No map control metadata found, falling back to text parsing');
+      
       const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         const data = JSON.parse(jsonMatch[0]);
@@ -361,6 +422,36 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
 
   const parsePlaceFromContent = (content: string): Place | null => {
     try {
+      // PRIORITY 1: Check metadata for place data
+      if (metadata && metadata.state_data && metadata.state_data.tool_results) {
+        const toolResults = metadata.state_data.tool_results;
+        for (const result of toolResults) {
+          if (result.tool_name === 'search_places_tool' && result.result && result.result.places && Array.isArray(result.result.places) && result.result.places.length > 0) {
+            console.log('🎯 Using place from tool result metadata:', result.result.places[0]);
+            return result.result.places[0] as Place;
+          }
+          if (result.tool_name === 'get_place_details_tool' && result.result && result.result.place) {
+            console.log('🎯 Using place details from tool result metadata:', result.result.place);
+            return result.result.place as Place;
+          }
+        }
+      }
+      
+      // PRIORITY 2: Check metadata for place
+      if (metadata && metadata.place) {
+        console.log('🎯 Using place from metadata:', metadata.place);
+        return metadata.place as Place;
+      }
+      
+      // PRIORITY 3: Check metadata for places array
+      if (metadata && metadata.places && Array.isArray(metadata.places) && metadata.places.length > 0) {
+        console.log('🎯 Using first place from metadata:', metadata.places[0]);
+        return metadata.places[0] as Place;
+      }
+      
+      // FALLBACK: Parse text if no metadata
+      console.log('⚠️ No place metadata found, falling back to text parsing');
+      
       // Try to find JSON in the content
       const jsonMatch = content.match(/\{[\s\S]*?\}(?=\s*$|\s*🔧|\s*$)/);
       if (jsonMatch) {
@@ -396,6 +487,25 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
 
   const parsePlacesFromContent = (content: string): Place[] => {
     try {
+      // PRIORITY 1: Check metadata for places data
+      if (metadata && metadata.state_data && metadata.state_data.tool_results) {
+        const toolResults = metadata.state_data.tool_results;
+        for (const result of toolResults) {
+          if (result.tool_name === 'search_places_tool' && result.result && result.result.places && Array.isArray(result.result.places)) {
+            console.log('🎯 Using places from tool result metadata:', result.result.places);
+            return result.result.places as Place[];
+          }
+        }
+      }
+      
+      // PRIORITY 2: Check metadata for places array
+      if (metadata && metadata.places && Array.isArray(metadata.places)) {
+        console.log('🎯 Using places from metadata:', metadata.places);
+        return metadata.places as Place[];
+      }
+      
+      // FALLBACK: Parse text if no metadata
+      console.log('⚠️ No places metadata found, falling back to text parsing');
       
       // Split content by potential JSON boundaries and try to parse each part
       const parts = content.split(/(?=\{)/);
@@ -440,7 +550,120 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
     }
   };
 
+  const parseLocationPermissionFromContent = (content: string): any => {
+    try {
+      // Try to parse as JSON first
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const jsonStr = jsonMatch[0];
+        const data = JSON.parse(jsonStr);
+        
+        // Check if it's a location permission request
+        if (data.intervention_required === true && data.intervention_type === 'location_permission') {
+          return {
+            message: data.message || 'I need your current location to calculate the route. Please allow location access in your browser.',
+            instructions: data.instructions || [
+              "Click 'Allow' when your browser asks for location permission",
+              'Make sure location services are enabled on your device',
+              'If you deny permission, I can still show you the destination on the map'
+            ],
+            destination: data.destination,
+            action: data.action,
+            reason: data.reason
+          };
+        }
+      }
+      
+      return null;
+    } catch (error) {
+      return null;
+    }
+  };
+
+  const parseRawJsonResponse = (content: string): any => {
+    try {
+      // Check if content is mostly JSON (starts with { and contains structured data)
+      if (content.trim().startsWith('{') && content.includes('"') && content.includes(':')) {
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const jsonStr = jsonMatch[0];
+          const data = JSON.parse(jsonStr);
+          
+          // Handle different types of raw JSON responses
+          if (data.success === false && data.message) {
+            return {
+              title: '❌ 錯誤',
+              message: data.message,
+              details: data.reason ? `原因: ${data.reason}` : undefined
+            };
+          }
+          
+          if (data.success === true && data.message) {
+            return {
+              title: '✅ 成功',
+              message: data.message,
+              details: data.data ? `資料: ${JSON.stringify(data.data)}` : undefined
+            };
+          }
+          
+          // Handle tool responses
+          if (data.tool_name && data.status) {
+            return {
+              title: `🔧 ${data.tool_name}`,
+              message: data.status,
+              details: data.result ? `結果: ${JSON.stringify(data.result)}` : undefined
+            };
+          }
+          
+          // Generic JSON response
+          if (Object.keys(data).length > 0) {
+            return {
+              title: '📋 系統回應',
+              message: '收到系統回應，但格式需要優化',
+              details: `原始資料: ${JSON.stringify(data, null, 2)}`
+            };
+          }
+        }
+      }
+      
+      return null;
+    } catch (error) {
+      return null;
+    }
+  };
+
   console.log('🔍 EventResponseParser: Main function called with:', { content: content.substring(0, 100), metadata });
+  
+  // Check for location permission request first
+  const locationPermissionData = parseLocationPermissionFromContent(content);
+  if (locationPermissionData) {
+    return (
+      <div className="my-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+        <div className="flex items-center space-x-2 mb-3">
+          <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+          <span className="text-sm font-medium text-blue-800">
+            📍 需要位置權限
+          </span>
+        </div>
+        <p className="text-sm text-blue-700 mb-3">
+          {locationPermissionData.message}
+        </p>
+        <div className="space-y-2">
+          {locationPermissionData.instructions && locationPermissionData.instructions.map((instruction: string, index: number) => (
+            <div key={index} className="text-xs text-blue-600 flex items-start space-x-2">
+              <span className="text-blue-500 mt-0.5">•</span>
+              <span>{instruction}</span>
+            </div>
+          ))}
+        </div>
+        {locationPermissionData.destination && (
+          <div className="mt-3 p-2 bg-blue-100 rounded text-xs text-blue-600">
+            <strong>目的地:</strong> 緯度 {locationPermissionData.destination.lat}, 經度 {locationPermissionData.destination.lng}
+          </div>
+        )}
+      </div>
+    );
+  }
   
   const eventData = parseEventFromContent(content);
   const planEvents = parsePlanFromContent(content);
@@ -834,32 +1057,32 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
     }
   }
 
-  // Default: return the content as ReactMarkdown if no special parsing was successful
-  return (
-    <div className="max-w-xs lg:max-w-md px-4 py-2 rounded-lg bg-gray-100 text-gray-800">
-      <div className="text-sm prose prose-sm max-w-none">
-        <ReactMarkdown 
-          remarkPlugins={[remarkGfm]}
-          components={{
-            p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
-            ul: ({ children }) => <ul className="list-disc list-inside mb-2">{children}</ul>,
-            ol: ({ children }) => <ol className="list-decimal list-inside mb-2">{children}</ol>,
-            li: ({ children }) => <li className="mb-1">{children}</li>,
-            strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
-            em: ({ children }) => <em className="italic">{children}</em>,
-            code: ({ children }) => <code className="bg-gray-200 px-1 py-0.5 rounded text-xs font-mono">{children}</code>,
-            pre: ({ children }) => <pre className="bg-gray-200 p-2 rounded text-xs font-mono overflow-x-auto">{children}</pre>,
-            blockquote: ({ children }) => <blockquote className="border-l-4 border-gray-300 pl-4 italic">{children}</blockquote>,
-            h1: ({ children }) => <h1 className="text-lg font-bold mb-2">{children}</h1>,
-            h2: ({ children }) => <h2 className="text-base font-bold mb-2">{children}</h2>,
-            h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
-          }}
-        >
-          {content}
-        </ReactMarkdown>
+  // Check if content is raw JSON that should be converted to user-friendly message
+  const rawJsonResponse = parseRawJsonResponse(content);
+  if (rawJsonResponse) {
+    return (
+      <div className="my-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+        <div className="flex items-center space-x-2 mb-2">
+          <div className="w-2 h-2 bg-gray-500 rounded-full animate-pulse"></div>
+          <span className="text-sm font-medium text-gray-800">
+            {rawJsonResponse.title}
+          </span>
+        </div>
+        <p className="text-sm text-gray-700 mb-3">
+          {rawJsonResponse.message}
+        </p>
+        {rawJsonResponse.details && (
+          <div className="text-xs text-gray-600">
+            {rawJsonResponse.details}
+          </div>
+        )}
       </div>
-    </div>
-  );
+    );
+  }
+
+  // Default: return null if no special parsing was successful
+  // The message content will be shown separately in ChatSection
+  return null;
 };
 
 export default EventResponseParser;
