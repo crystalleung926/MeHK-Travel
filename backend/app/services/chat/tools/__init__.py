@@ -75,11 +75,7 @@ from .location_permission_tool import (
     request_location_permission_tool
 )
 
-# Place search tools
-from .place_search_tool import (
-    search_places_tool,
-    get_place_details_tool
-)
+# Place search tools (already imported above, removing duplicate)
 
 # Configuration helpers
 from .google_search_config import (
@@ -137,10 +133,6 @@ __all__ = [
     "handle_location_permission_tool",
     "request_location_permission_tool",
     
-    # Place search tools
-    "search_places_tool",
-    "get_place_details_tool",
-    
     # Configuration helpers
     "GoogleSearchConfig",
     "validate_google_search_setup",
@@ -173,7 +165,5 @@ TOOLS = {
     "get_nearby_facilities_tool": get_nearby_facilities_tool,
     "suggest_route_optimization_tool": suggest_route_optimization_tool,
     "handle_location_permission_tool": handle_location_permission_tool,
-    "request_location_permission_tool": request_location_permission_tool,
-    "search_places_tool": search_places_tool,
-    "get_place_details_tool": get_place_details_tool
+    "request_location_permission_tool": request_location_permission_tool
 }

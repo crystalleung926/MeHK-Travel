@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { MessageCircle, Minimize2, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import { useChatStore } from '../../stores/chatStore';
 import { useUIStore } from '../../stores/uiStore';
 import { useScheduleStore } from '../../stores/scheduleStore';
+import { useMapStore } from '../../stores/mapStore';
 import EventResponseParser from '../event/EventResponseParser';
+import HumanInterventionCard from './HumanInterventionCard';
 import type { EventData } from '../event/EventCard';
 
 interface ChatSectionProps {
@@ -29,7 +31,11 @@ const ChatSection: React.FC<ChatSectionProps> = ({
     isProcessing: isChatLoading,
     currentStatus: chatStatus,
     streamingResponse,
-    currentMessageMetadata,
+    error: chatError,
+    humanIntervention,
+    locationPermissionGranted,
+    handleLocationPermissionResponse,
+    checkLocationPermissionStatus,
     setChatInput,
     sendMessage,
     clearMessages: onClearChatHistory
@@ -40,6 +46,33 @@ const ChatSection: React.FC<ChatSectionProps> = ({
     toggleChat: onToggleChat,
     toggleChatMinimize: onToggleChatMinimize
   } = useUIStore();
+
+  // Get map actions from mapStore
+  const { calculateRoute } = useMapStore();
+
+  // Map control handler
+  const handleMapControl = async (action: string, data: any) => {
+    console.log('🗺️ ChatSection: Map control action:', action, data);
+    
+    if (action === 'calculate_route' && data.waypoints) {
+      try {
+        console.log('🗺️ ChatSection: Calculating route with waypoints:', data.waypoints);
+        await calculateRoute(data.waypoints);
+        console.log('🗺️ ChatSection: Route calculation completed');
+      } catch (error) {
+        console.error('🗺️ ChatSection: Route calculation failed:', error);
+      }
+    } else if (action === 'add_marker' && data.marker_data) {
+      try {
+        console.log('🗺️ ChatSection: Adding marker:', data.marker_data);
+        // The map store will handle marker addition through the existing marker system
+        // This is just for logging - actual marker handling is done through the map components
+        console.log('🗺️ ChatSection: Marker data received for frontend processing');
+      } catch (error) {
+        console.error('🗺️ ChatSection: Marker addition failed:', error);
+      }
+    }
+  };
 
   // Get schedule actions from scheduleStore
   const {
@@ -102,26 +135,19 @@ const ChatSection: React.FC<ChatSectionProps> = ({
     }
   };
 
-  // Handle event selection (placeholder for now)
-  const onEventSelection = (events: EventData[], selectionPrompt: string) => {
-    console.log('Event selection required:', events, selectionPrompt);
-    // Could implement a selection modal later
-  };
 
-  // Handle map control (placeholder for now)
-  const onMapControl = (action: string, data: any) => {
-    console.log('Map control:', action, data);
-  };
+  // Check location permission when component mounts
+  useEffect(() => {
+    checkLocationPermissionStatus();
+  }, [checkLocationPermissionStatus]);
 
-  // Handle center map (placeholder for now)
-  const onCenterMap = (position: { lat: number; lng: number }) => {
-    console.log('Center map:', position);
-  };
-
-  // Handle add place to events (placeholder for now)
-  const onAddPlaceToEvents = (place: any) => {
-    console.log('Add place to events:', place);
-  };
+  // Debug human intervention
+  useEffect(() => {
+    if (humanIntervention) {
+      console.log('🔍 ChatSection: humanIntervention detected:', humanIntervention);
+      console.log('🔍 ChatSection: locationPermissionGranted:', locationPermissionGranted);
+    }
+  }, [humanIntervention, locationPermissionGranted]);
   
   if (!isOpen) return null;
 
@@ -145,7 +171,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
             </button>
           )}
           <button
-            onClick={onToggleChat}
+            onClick={onClearChatHistory}
             className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-600"
             aria-label={t('chat.newChat')}
             title={t('chat.newChat')}
@@ -173,7 +199,16 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                   message.role === 'user'
                     ? 'bg-pink-500 text-white'
                     : 'bg-gray-100 text-gray-800'
-                }`}
+                } ${message.role === 'assistant' && message.metadata?.is_complete && 
+                  (message.metadata.hasStructuredEvent || 
+                   message.metadata.state_data?.events?.length > 0 ||
+                   message.metadata.state_data?.tool_results?.some((result: any) => 
+                     result.tool_name === 'create_event_tool' || 
+                     result.tool_name === 'search_places_tool' ||
+                     result.tool_name === 'get_user_events_list_tool' ||
+                     result.tool_name === 'trip_planning_tool' ||
+                     result.tool_name === 'control_map_tool'
+                   )) ? 'max-w-full lg:max-w-2xl' : ''}`}
               >
                 {message.role === 'user' ? (
                   <p className="text-sm">{message.content}</p>
@@ -195,6 +230,36 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                     >
                       {message.content}
                     </ReactMarkdown>
+                    
+                    {/* Render event card inside the message if metadata contains structured data */}
+                    {message.metadata && message.metadata.is_complete && (
+                      (() => {
+                        const hasEventData = message.metadata.hasStructuredEvent || 
+                          message.metadata.state_data?.events?.length > 0 ||
+                          message.metadata.state_data?.tool_results?.some((result: any) => 
+                            result.tool_name === 'create_event_tool' || 
+                            result.tool_name === 'search_places_tool' ||
+                            result.tool_name === 'get_user_events_list_tool' ||
+                            result.tool_name === 'trip_planning_tool' ||
+                            result.tool_name === 'control_map_tool'
+                          );
+                        
+                        return hasEventData && (
+                          <div className="mt-3">
+                            <EventResponseParser
+                              content={message.content}
+                              metadata={message.metadata}
+                              onAddToSchedule={onAddToSchedule}
+                              onAddToList={onAddToList}
+                              onAddManyToSchedule={onAddManyToSchedule}
+                              onEditEvent={onEditEvent}
+                              onDeleteEvent={onDeleteEvent}
+                              onMapControl={handleMapControl}
+                            />
+                          </div>
+                        );
+                      })()
+                    )}
                   </div>
                 )}
                 <p className="text-xs opacity-70 mt-1">
@@ -205,83 +270,43 @@ const ChatSection: React.FC<ChatSectionProps> = ({
           ))
         )}
         
-        {/* Streaming Response */}
-        {isChatLoading && (
-          <div className="flex justify-start">
-            <div className="bg-gray-100 text-gray-800 px-4 py-2 rounded-lg max-w-xs lg:max-w-md">
-              {streamingResponse ? (
-                <div className="text-sm prose prose-sm max-w-none">
-                  <ReactMarkdown
-                    components={{
-                      p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
-                      strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
-                      em: ({ children }) => <em className="italic">{children}</em>,
-                      ul: ({ children }) => <ul className="list-disc list-inside mb-3">{children}</ul>,
-                      ol: ({ children }) => <ol className="list-decimal list-inside mb-3">{children}</ol>,
-                      li: ({ children }) => <li className="mb-1">{children}</li>,
-                      h1: ({ children }) => <h1 className="text-lg font-bold mb-3">{children}</h1>,
-                      h2: ({ children }) => <h2 className="text-base font-bold mb-3">{children}</h2>,
-                      h3: ({ children }) => <h3 className="text-sm font-bold mb-2">{children}</h3>,
-                      br: () => <br />,
-                    }}
-                  >
-                    {streamingResponse}
-                  </ReactMarkdown>
-                  <div className="flex items-center space-x-2 mt-3 pt-2 border-t border-gray-200">
-                    <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-gray-600"></div>
-                    <span className="text-xs text-gray-500">{chatStatus || t('chat.thinking')}</span>
-                  </div>
-                </div>
-              ) : (
+        {/* show loading status*/}
+       {isChatLoading && (
+          <div
+          className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg `}
+        >
                 <div className="flex items-center space-x-2">
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600"></div>
                   <span className="text-sm">{chatStatus || t('chat.thinking')}</span>
                 </div>
+              </div>
               )}
+              
+        {/* show error status*/}
+        {chatError && (
+          <div className="flex justify-start">
+            <div className="max-w-xs lg:max-w-md px-4 py-2 rounded-lg bg-red-100 text-red-800">
+              <div className="flex items-center space-x-2">
+                <span className="text-red-500">❌</span>
+                <span className="text-sm">{chatError}</span>
+              </div>
             </div>
           </div>
         )}
+
+        {/* Human Intervention Display */}
+        {humanIntervention && (
+          <HumanInterventionCard
+            intervention={humanIntervention}
+            locationPermissionGranted={locationPermissionGranted}
+            onLocationPermissionResponse={handleLocationPermissionResponse}
+          />
+        )}
+          
+          
+        
       </div>
 
-      {/* Event Response Parser - Show for latest assistant message OR during streaming with event data */}
-      {(() => {
-        const latestMessage = chatMessages.length > 0 ? chatMessages[chatMessages.length - 1] : null;
-        const hasAssistantMessage = latestMessage && latestMessage.role === 'assistant';
-        const hasEventDataInMessage = latestMessage && latestMessage.metadata && latestMessage.metadata.hasStructuredEvent;
-        const hasEventDataInStreaming = isChatLoading && streamingResponse && currentMessageMetadata && currentMessageMetadata.hasStructuredEvent;
-        
-        console.log('🔍 ChatSection: EventResponseParser conditions:', {
-          hasAssistantMessage,
-          hasEventDataInMessage,
-          hasEventDataInStreaming,
-          currentMessageMetadata,
-          streamingResponse: streamingResponse ? streamingResponse.substring(0, 100) : null
-        });
-        
-        return (hasAssistantMessage || hasEventDataInStreaming) && (
-          <EventResponseParser
-            content={hasEventDataInStreaming ? streamingResponse : (latestMessage?.content || '')}
-            metadata={(() => {
-              if (hasEventDataInStreaming) {
-                console.log('🔍 ChatSection: Using streaming metadata:', currentMessageMetadata);
-                return currentMessageMetadata || {};
-              } else {
-                console.log('🔍 ChatSection: Using message metadata:', latestMessage?.metadata);
-                return latestMessage?.metadata || {};
-              }
-            })()}
-          onAddToSchedule={onAddToSchedule}
-          onAddToList={onAddToList}
-          onAddManyToSchedule={onAddManyToSchedule}
-          onEventSelection={onEventSelection}
-          onEditEvent={onEditEvent}
-          onDeleteEvent={onDeleteEvent}
-          onMapControl={onMapControl}
-          onCenterMap={onCenterMap}
-          onAddPlaceToEvents={onAddPlaceToEvents}
-        />
-        );
-      })()}
 
       {/* Input Area */}
       <div className="p-4 border-t border-gray-200">
@@ -305,15 +330,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
           </button>
         </div>
         
-        {/* Clear Chat Button */}
-        {chatMessages.length > 0 && (
-          <button
-            onClick={onClearChatHistory}
-            className="mt-2 text-sm text-gray-500 hover:text-gray-700 transition-colors"
-          >
-            {t('chat.clearHistory')}
-          </button>
-        )}
+       
       </div>
     </div>
   );

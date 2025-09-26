@@ -299,6 +299,30 @@ def _get_mock_places(query: str, category: Optional[str], limit: int) -> List[Di
             "phone": "",
             "amenities": ["市場", "美食", "傳統文化", "MTR站"],
             "tags": ["市場", "大埔", "傳統", "文化", "Tai Po Market"]
+        },
+        {
+            "id": "place_11",
+            "name": "Kai Tak Sport Center",
+            "description": "啟德體育中心，香港大型綜合體育設施",
+            "position": {"lat": 22.30399, "lng": 114.20817},
+            "address": "香港九龍啟德",
+            "category": "attraction",
+            "rating": 4.5,
+            "priceLevel": "medium",
+            "openingHours": {
+                "monday": {"open": "06:00", "close": "22:00"},
+                "tuesday": {"open": "06:00", "close": "22:00"},
+                "wednesday": {"open": "06:00", "close": "22:00"},
+                "thursday": {"open": "06:00", "close": "22:00"},
+                "friday": {"open": "06:00", "close": "22:00"},
+                "saturday": {"open": "06:00", "close": "22:00"},
+                "sunday": {"open": "06:00", "close": "22:00"}
+            },
+            "photos": ["https://example.com/kaitak1.jpg"],
+            "website": "https://www.kaitaksportcenter.hk",
+            "phone": "+852 1234 5678",
+            "amenities": ["體育設施", "停車場", "無障礙設施", "更衣室"],
+            "tags": ["體育", "運動", "啟德", "Kai Tak", "Sport Center", "體育中心"]
         }
     ]
     

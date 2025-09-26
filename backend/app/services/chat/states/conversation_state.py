@@ -27,6 +27,12 @@ class ConversationState(BaseModel):
     final_response: Optional[str] = None
     voice_data: Optional[bytes] = None
     
+    # Structured data (populated by tools)
+    events: List[Dict[str, Any]] = []
+    places: List[Dict[str, Any]] = []
+    weather: List[Dict[str, Any]] = []
+    routes: List[Dict[str, Any]] = []
+    
     # Streaming control
     is_stream: bool = False
     

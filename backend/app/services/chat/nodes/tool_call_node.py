@@ -63,6 +63,10 @@ class ToolCallNode:
                             # Keep as string if not JSON
                             parsed_result = result
                     
+                    # Use the centralized tool result handler
+                    from app.services.chat.tool_result_handler import ToolResultHandler
+                    ToolResultHandler.handle_tool_result(tool_name, parsed_result, state)
+                    
                     tool_results.append(parsed_result)
                     logger.info(f"Tool {tool_name} executed successfully")
                 except Exception as e:
@@ -77,14 +81,20 @@ class ToolCallNode:
             tool_messages = []
             tool_results_list = []
             for i, (tool_call, tool_result) in enumerate(zip(state.tool_calls, tool_results)):
-                # Ensure we have a proper tool_call_id
+                # Get the tool_call_id from the original tool call
                 tool_call_id = tool_call.get("id")
                 if not tool_call_id:
-                    # Generate a proper tool_call_id if missing
+                    logger.warning(f"Tool call {i} missing ID, generating one")
                     tool_call_id = f"call_{i}_{tool_call.get('name', 'unknown')}"
                 
-                # Convert result to string for tool message content
-                tool_content = str(tool_result) if not isinstance(tool_result, str) else tool_result
+                logger.info(f"Creating tool message for tool_call_id: {tool_call_id}")
+                
+                # Create JSON string content for direct parsing
+                from app.services.chat.tool_result_handler import ToolResultHandler
+                tool_content = ToolResultHandler.create_tool_message_content(
+                    tool_call.get("name", "unknown_tool"), 
+                    tool_result
+                )
                 
                 tool_message = ToolMessage(
                     content=tool_content,

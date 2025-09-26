@@ -12,7 +12,7 @@ class StateDataParser:
     """Parser for extracting structured data from tool results"""
     
     @staticmethod
-    def parse_tool_results(tool_results: List[Dict[str, Any]], conversation_id: str, session_id: str, user_id: str) -> StateData:
+    def parse_tool_results(tool_results: List[Dict[str, Any]], conversation_id: str, session_id: str, user_id: str, existing_state: Dict[str, Any] = None) -> StateData:
         """Parse tool results into structured StateData"""
         state_data = StateData(
             conversation_id=conversation_id,
@@ -28,13 +28,28 @@ class StateDataParser:
                     tool_name=tool_result.get("tool_name", "unknown"),
                     tool_call_id=tool_result.get("tool_call_id", ""),
                     success=tool_result.get("success", False),
-                    raw_result=tool_result.get("result", "")
+                    raw_result=str(tool_result.get("result", ""))
                 )
                 state_data.add_tool_result(execution_result)
                 
                 # Parse specific tool results
                 tool_name = tool_result.get("tool_name", "")
-                raw_result = tool_result.get("result", "")
+                raw_result = str(tool_result.get("result", ""))
+                
+                # Skip parsing if data already exists in state (to prevent duplicates)
+                if existing_state:
+                    if "event" in tool_name and existing_state.get("events"):
+                        logger.info(f"⚠️ Skipping {tool_name} parsing - events already exist in state")
+                        continue
+                    elif "place" in tool_name and existing_state.get("places"):
+                        logger.info(f"⚠️ Skipping {tool_name} parsing - places already exist in state")
+                        continue
+                    elif "weather" in tool_name and existing_state.get("weather"):
+                        logger.info(f"⚠️ Skipping {tool_name} parsing - weather already exists in state")
+                        continue
+                    elif "route" in tool_name and existing_state.get("routes"):
+                        logger.info(f"⚠️ Skipping {tool_name} parsing - routes already exist in state")
+                        continue
                 
                 if "weather" in tool_name:
                     StateDataParser._parse_weather_result(state_data, raw_result)
@@ -86,28 +101,59 @@ class StateDataParser:
     def _parse_event_result(state_data: StateData, raw_result: str):
         """Parse event tool result"""
         try:
+            # Handle both JSON string and Python dict string representations
             if raw_result.startswith('{'):
-                event_data = json.loads(raw_result)
+                # Try to parse as JSON first
+                try:
+                    event_data = json.loads(raw_result)
+                except json.JSONDecodeError:
+                    # If JSON parsing fails, try to parse as Python dict string
+                    import ast
+                    event_data = ast.literal_eval(raw_result)
+                
                 if event_data.get("success", False):
-                    events = event_data.get("events", [])
-                    for event in events:
+                    # Check for single event_data field (create_event_tool)
+                    if "event_data" in event_data:
+                        event = event_data["event_data"]
                         event_obj = EventData(
                             event_name=event.get("event_name", ""),
                             event_type=event.get("event_type", "all"),
                             date_start=event.get("date_start", ""),
                             date_end=event.get("date_end"),
-                            time=event.get("time"),
+                            time=event.get("time_start"),  # Use time_start instead of time
                             location=event.get("location", ""),
                             address=event.get("address"),
-                            price=event.get("price"),
-                            description=event.get("description"),
+                            price=str(event.get("price", 0)) if event.get("price") is not None else None,
+                            description=event.get("search_text") or event.get("description"),
                             url=event.get("url"),
                             website=event.get("website"),
-                            source=event.get("source", "unknown"),
+                            source=event.get("source", "user_created"),
                             latitude=event.get("latitude"),
                             longitude=event.get("longitude")
                         )
                         state_data.add_event(event_obj)
+                    
+                    # Check for events array (search tools)
+                    elif "events" in event_data:
+                        events = event_data.get("events", [])
+                        for event in events:
+                            event_obj = EventData(
+                                event_name=event.get("event_name", ""),
+                                event_type=event.get("event_type", "all"),
+                                date_start=event.get("date_start", ""),
+                                date_end=event.get("date_end"),
+                                time=event.get("time"),
+                                location=event.get("location", ""),
+                                address=event.get("address"),
+                                price=event.get("price"),
+                                description=event.get("description"),
+                                url=event.get("url"),
+                                website=event.get("website"),
+                                source=event.get("source", "unknown"),
+                                latitude=event.get("latitude"),
+                                longitude=event.get("longitude")
+                            )
+                            state_data.add_event(event_obj)
         except Exception as e:
             logger.error(f"Error parsing event result: {e}")
     

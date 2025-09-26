@@ -42,13 +42,13 @@ def handle_location_permission():
                 # Use the handle_location_permission_tool to process the response
                 from ..services.chat.tools.location_permission_tool import handle_location_permission_tool
                 
-                # Call the tool with the user's response
-                tool_result = handle_location_permission_tool(
-                    permission_granted=permission_granted,
-                    user_location=user_location,
-                    destination=destination,
-                    error_message=error_message
-                )
+                # Call the tool with the user's response using invoke() method
+                tool_result = handle_location_permission_tool.invoke({
+                    "permission_granted": permission_granted,
+                    "user_location": user_location,
+                    "destination": destination,
+                    "error_message": error_message
+                })
                 
                 # Parse the tool result
                 import json
@@ -58,32 +58,33 @@ def handle_location_permission():
                 status_update = {
                     'type': 'status_update',
                     'data': {
+                        'message': result_data.get('message', 'Tool completed successfully'),
+                        'status': {
                         'tool_name': 'handle_location_permission_tool',
-                        'result': result_data,
-                        'conversation_id': conversation_id
+                            'result': result_data,
+                            'conversation_id': conversation_id
+                        }
                     }
                 }
                 yield f"data: {json.dumps(status_update)}\n\n"
                 
-                # If we have both location and destination, calculate route
+                # If we have both location and destination, send coordinates to frontend
                 if result_data.get('success') and result_data.get('can_show_route'):
-                    from ..services.chat.tools.map_control_tool import control_map_tool
-                    
-                    # Calculate route with both coordinates
-                    route_result = control_map_tool(
-                        action="calculate_route",
-                        coordinates=[
+                    # Send route data directly to frontend for Google Maps API
+                    route_data = {
+                        "success": True,
+                        "action": "calculate_route",
+                        "waypoints": [
                             {"lat": user_location["lat"], "lng": user_location["lng"]},
                             {"lat": destination["lat"], "lng": destination["lng"]}
-                        ]
-                    )
+                        ],
+                        "message": "Route coordinates sent to frontend for calculation"
+                    }
                     
-                    # Send route result as status update
-                    route_data = json.loads(route_result)
                     route_update = {
                         'type': 'status_update',
                         'data': {
-                            'tool_name': 'control_map_tool',
+                            'tool_name': 'location_permission_tool',
                             'result': route_data,
                             'conversation_id': conversation_id
                         }
@@ -91,33 +92,30 @@ def handle_location_permission():
                     yield f"data: {json.dumps(route_update)}\n\n"
                     
                     # Generate AI response about the route
-                    ai_response = f"Perfect! I've calculated the route from your location to the destination. The route has been displayed on the map."
+                    ai_response = f"Perfect! I have your location and the destination coordinates. The route will be calculated and displayed on the map."
                     
                 elif not permission_granted:
-                    # Permission denied - show destination only
-                    from ..services.chat.tools.map_control_tool import control_map_tool
-                    
-                    # Add marker for destination
-                    marker_result = control_map_tool(
-                        action="add_marker",
-                        marker_data={
+                    # Permission denied - send destination coordinates for frontend to show marker
+                    destination_data = {
+                        "success": True,
+                        "action": "add_marker",
+                        "marker_data": {
                             "position": destination,
                             "title": "Destination",
                             "type": "destination"
-                        }
-                    )
+                        },
+                        "message": "Destination marker sent to frontend"
+                    }
                     
-                    # Send marker result as status update
-                    marker_data = json.loads(marker_result)
-                    marker_update = {
+                    destination_update = {
                         'type': 'status_update',
                         'data': {
-                            'tool_name': 'control_map_tool',
-                            'result': marker_data,
+                            'tool_name': 'location_permission_tool',
+                            'result': destination_data,
                             'conversation_id': conversation_id
                         }
                     }
-                    yield f"data: {json.dumps(marker_update)}\n\n"
+                    yield f"data: {json.dumps(destination_update)}\n\n"
                     
                     ai_response = "I understand you prefer not to share your location. I've marked the destination on the map for you. You can still see where it is and plan your visit."
                     
@@ -151,7 +149,6 @@ def handle_location_permission():
             mimetype='text/plain',
             headers={
                 'Cache-Control': 'no-cache',
-                'Connection': 'keep-alive',
                 'Content-Type': 'text/plain; charset=utf-8'
             }
         )

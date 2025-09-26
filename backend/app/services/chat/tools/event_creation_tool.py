@@ -4,6 +4,7 @@ import logging
 import json
 from datetime import datetime, date
 from app.utils.event_model import EventModel
+from app.models.transportation_model import TransportationGenerator
 
 logger = logging.getLogger(__name__)
 
@@ -166,12 +167,18 @@ def create_event_tool(
             event_data["time_start"] = time_start.strip()
         if time_end:
             event_data["time_end"] = time_end.strip()
-        if directions:
-            event_data["directions"] = directions.strip()
         if url:
             event_data["url"] = url.strip()
         if description:
             event_data["search_text"] = description.strip()
+        
+        # Auto-generate transportation directions if not provided
+        if not directions or not directions.strip():
+            logger.info(f"Auto-generating transportation directions for location: {location}")
+            directions = TransportationGenerator.generate_simple_directions(location.strip())
+            event_data["directions"] = directions
+        else:
+            event_data["directions"] = directions.strip()
         
         # Validate time logic
         if event_data.get("time_start") and event_data.get("time_end"):

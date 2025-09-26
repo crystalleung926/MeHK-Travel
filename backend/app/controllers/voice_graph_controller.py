@@ -17,27 +17,47 @@ class VoiceGraphController:
     """Handles LangGraph workflow for voice and text processing"""
     
     def __init__(self):
-        # Create LLM and tools outside the graph (following LangGraph tutorial pattern)
-        self.llm_service = LLMService()
-        self.tool_registry = ToolRegistryService()
-        
-        # Get LLM instance with streaming enabled and bind tools
-        self.llm = self.llm_service.get_llm("qwen/qwen-plus-2025-07-28", streaming=True)
-        tools = self.tool_registry.get_all_tools()
-        if tools:
-            self.llm_with_tools = self.llm.bind_tools(tools)
-            logger.info(f"Bound {len(tools)} tools to LLM")
-        else:
-            self.llm_with_tools = self.llm
-            logger.info("No tools available, using LLM without tools")
-        
-        # Create chat manager with LLM
-        self.chat_manager = ChatStateManager(self.llm, self.llm_with_tools)
-        
-        # Create memory checkpointer in the controller
-        self.memory = InMemorySaver()
-        # Compile the graph with memory checkpointer
-        self.graph = self.chat_manager.graph.compile(checkpointer=self.memory)
+        try:
+            # Create LLM and tools outside the graph (following LangGraph tutorial pattern)
+            logger.info("Initializing LLM service...")
+            self.llm_service = LLMService()
+            logger.info("Initializing tool registry...")
+            self.tool_registry = ToolRegistryService()
+            
+            # Get LLM instance with streaming enabled and bind tools
+            logger.info("Getting LLM instance...")
+            self.llm = self.llm_service.get_llm("qwen/qwen3-14b", streaming=True)
+            if not self.llm:
+                raise Exception("Failed to initialize LLM - check API keys and configuration")
+            
+            logger.info("Getting tools...")
+            tools = self.tool_registry.get_all_tools()
+            if tools:
+                logger.info(f"Binding {len(tools)} tools to LLM...")
+                self.llm_with_tools = self.llm.bind_tools(tools)
+                logger.info(f"Successfully bound {len(tools)} tools to LLM")
+            else:
+                self.llm_with_tools = self.llm
+                logger.info("No tools available, using LLM without tools")
+            
+            # Create chat manager with LLM
+            logger.info("Creating chat state manager...")
+            self.chat_manager = ChatStateManager(self.llm, self.llm_with_tools)
+            
+            # Create memory checkpointer in the controller
+            logger.info("Creating memory checkpointer...")
+            self.memory = InMemorySaver()
+            # Compile the graph with memory checkpointer
+            logger.info("Compiling graph...")
+            self.graph = self.chat_manager.graph.compile(checkpointer=self.memory)
+            logger.info("VoiceGraphController initialized successfully")
+            
+        except Exception as e:
+            logger.error(f"Failed to initialize VoiceGraphController: {e}")
+            logger.error(f"Error type: {type(e)}")
+            import traceback
+            logger.error(f"Full traceback: {traceback.format_exc()}")
+            raise
     
     def process_text_input_stream(self, text: str, session_id: str = None, user_id: str = "public"):
         """Process text input with LangGraph streaming workflow"""
@@ -50,11 +70,12 @@ class VoiceGraphController:
             
             
             
-            # Create initial state - message management will handle adding system message
+            # Create initial state with clean conversation to avoid tool call ID conflicts
             from ..services.chat.states.conversation_state import ConversationState
+            from langchain_core.messages import HumanMessage
             
             initial_state = ConversationState(
-                messages=[],  # Empty messages - message management node will add system + human messages
+                messages=[HumanMessage(content=text)],  # Start with clean human message
                 user_id=user_id,
                 session_id=session_id,
                 user_input=text,
@@ -122,9 +143,11 @@ class VoiceGraphController:
                                 yield {
                                     "type": "status_update",
                                     "data": {
+                                         "message": tool_data.get("message", "Tool completed successfully"),
+                                        "status": {
                                         "tool_name": tool_data.get("tool_name", "unknown"),
                                         "result": tool_data,
-                                        "conversation_id": _thread_id
+                                        "conversation_id": _thread_id}
                                     }
                                 }
                             except (json.JSONDecodeError, AttributeError):
@@ -153,11 +176,22 @@ class VoiceGraphController:
                                     logger.info(f"Found final response in output: {len(final_response)} characters")
                                     streaming_complete = True  # Mark streaming as complete
                                     
-                                    yield {
+                            # Parse tool results into structured state data
+                            tool_results = output_data.get("tool_results", [])
+                            state_data = StateDataParser.parse_tool_results(
+                                tool_results, _thread_id, session_id, user_id, output_data
+                            )
+                                    
+                            # Also include structured data directly from state (added by tools)
+                            from app.services.chat.tool_result_handler import ToolResultHandler
+                            ToolResultHandler._add_state_data_to_state_data(state_data, output_data)
+                            
+                            yield {
                                         "type": "complete",
                                         "response": final_response,
                                         "metadata": {
-                                            "conversation_id": _thread_id
+                                            "conversation_id": _thread_id,
+                                            "state_data": state_data.to_dict()
                                         },
                                     }
                         
@@ -260,8 +294,12 @@ class VoiceGraphController:
                             # Parse tool results into structured state data
                             tool_results = final_state.get("tool_results", [])
                             state_data = StateDataParser.parse_tool_results(
-                                tool_results, _thread_id, session_id, user_id
+                                tool_results, _thread_id, session_id, user_id, final_state
                             )
+                            
+                            # Also include structured data directly from state (added by tools)
+                            from app.services.chat.tool_result_handler import ToolResultHandler
+                            ToolResultHandler._add_state_data_to_state_data(state_data, final_state)
                             
                             yield {
                                 "type": "complete",
