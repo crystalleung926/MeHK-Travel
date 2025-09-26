@@ -814,13 +814,20 @@ class HongKongWeatherService:
 
         cache_key = self._hash_insights_key(current, warnings or {}, lang)
         cached = self.ai_cache.get_by_key(cache_key)
-        if cached:
-            return {
-                "warning_summaries": cached.warning_summaries or [],
-                "strategies": cached.strategies or [],
-                "source": "cache",
-                "updated_at": (cached.updated_at.isoformat() if cached.updated_at else None)
-            }
+        
+        # Check if cache is still fresh (within 12 hours - twice daily)
+        if cached and cached.updated_at:
+            from datetime import datetime, timedelta
+            cache_age = datetime.now(cached.updated_at.tzinfo) - cached.updated_at
+            if cache_age < timedelta(hours=12):
+                return {
+                    "warning_summaries": cached.warning_summaries or [],
+                    "strategies": cached.strategies or [],
+                    "source": "cache",
+                    "updated_at": (cached.updated_at.isoformat() if cached.updated_at else None)
+                }
+            else:
+                logger.info(f"Cache expired (age: {cache_age}), regenerating insights")
 
         # Prepare prompt for per-warning summaries
         warning_summaries: List[str] = []
