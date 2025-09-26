@@ -259,4 +259,19 @@ def get_two_hour_rainfall():
     except Exception as e:
         current_app.logger.error(f"Get 2-hour rainfall outlook error: {e}")
         return FlaskResponse.internal_error(f"Failed to get 2-hour rainfall outlook: {str(e)}")
+
+
+@weather_bp.route('/insights', methods=['GET'])
+def get_weather_insights():
+    """Return cached AI insights (warning summaries and strategies)."""
+    try:
+        lang = request.args.get('lang', 'tc')
+        data = weather_service.get_ai_insights(lang=lang)
+        return FlaskResponse.success(
+            data=data,
+            message="Weather AI insights"
+        )
+    except Exception as e:
+        current_app.logger.error(f"Get weather insights error: {e}")
+        return FlaskResponse.internal_error(f"Failed to get weather insights: {str(e)}")
     
