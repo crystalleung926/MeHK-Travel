@@ -116,7 +116,32 @@
     "minimizeChat": "Minimize Chat",
     "expandChat": "Expand Chat",
     "newChat": "New Chat",
-    "clearHistory": "Clear History"
+    "clearHistory": "Clear History",
+    "closeChat": "Close Chat",
+    "routes": {
+      "title": "Routes",
+      "departureIn": "Departure in",
+      "travelTime": "Travel time",
+      "showOnMap": "Show on Map",
+      "navigate": "Navigate",
+      "openInGoogleMaps": "Open in Google Maps",
+      "stops": "stops",
+      "departuresEvery": "Departures every",
+      "addEvent": "Add Event",
+      "addEventFromRoute": "Add Event from {{method}} Route",
+      "createEventTooltip": "Create event from this route",
+      "createEventFromRouteTooltip": "Create event from the first route in this category",
+      "creatingEvent": "Creating...",
+      "eventCreated": "Event Created",
+      "eventCreatedFrom": "Event Created from {{method}}",
+      "creatingEventProgress": "Creating Event...",
+      "methods": {
+        "transit": "Public Transit",
+        "driving": "Driving",
+        "walking": "Walking",
+        "general": "General"
+      }
+    }
   },
   "language": {
     "switch": "Switch Language",

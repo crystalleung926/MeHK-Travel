@@ -426,7 +426,7 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
       if (metadata && metadata.state_data && metadata.state_data.tool_results) {
         const toolResults = metadata.state_data.tool_results;
         for (const result of toolResults) {
-          if (result.tool_name === 'search_places_tool' && result.result && result.result.places && Array.isArray(result.result.places) && result.result.places.length > 0) {
+          if ((result.tool_name === 'search_places_around_location_tool') && result.result && result.result.places && Array.isArray(result.result.places) && result.result.places.length > 0) {
             console.log('🎯 Using place from tool result metadata:', result.result.places[0]);
             return result.result.places[0] as Place;
           }
@@ -491,7 +491,7 @@ const EventResponseParser: React.FC<EventResponseParserProps> = ({
       if (metadata && metadata.state_data && metadata.state_data.tool_results) {
         const toolResults = metadata.state_data.tool_results;
         for (const result of toolResults) {
-          if (result.tool_name === 'search_places_tool' && result.result && result.result.places && Array.isArray(result.result.places)) {
+          if ((result.tool_name === 'search_places_around_location_tool') && result.result && result.result.places && Array.isArray(result.result.places)) {
             console.log('🎯 Using places from tool result metadata:', result.result.places);
             return result.result.places as Place[];
           }

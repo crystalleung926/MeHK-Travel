@@ -1,4 +1,4 @@
-import type { PlannedEvent } from '../stores/aiPlannerStore';
+import type { PlannedEvent } from '../stores/scheduleStore';
 import type { EventData } from '../components/event/EventCard';
 
 /**

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { GoogleMap } from './GoogleMap';
+import { PlannerGoogleMap } from './PlannerGoogleMap';
 import { MapSearch } from './MapSearch';
 import { MapHeader } from './MapHeader';
 import { EventListOverlay } from '../event/EventListOverlay';
@@ -14,6 +14,7 @@ import type { PlannedEvent } from '../../stores/scheduleStore';
 interface MapSectionProps {
   isMinimized?: boolean;
   className?: string;
+  isMobile?: boolean;
 }
 
 // Convert events to map markers - pure utility function
@@ -23,8 +24,8 @@ const convertEventsToMarkers = (events: PlannedEvent[], selectedEventId: string 
     .map(event => ({
       id: event.id,
       position: {
-        lat: event.coordinates!.x,
-        lng: event.coordinates!.y
+        lat: event.coordinates!.y, // y = latitude
+        lng: event.coordinates!.x  // x = longitude
       },
       title: event.title || event.name,
       label: event.sequenceNumber?.toString() || '',
@@ -52,6 +53,7 @@ const convertEventsToMarkers = (events: PlannedEvent[], selectedEventId: string 
 
 const MapSection: React.FC<MapSectionProps> = ({ 
   className = "",
+  isMobile = false,
 }) => {
   // Get schedule state from scheduleStore
   const {
@@ -79,13 +81,13 @@ const MapSection: React.FC<MapSectionProps> = ({
     if (selectedEventId) {
       const selectedEvent = eventsWithCoordinates.find(event => event.id === selectedEventId);
       if (selectedEvent) {
-        return { lat: selectedEvent.coordinates!.x, lng: selectedEvent.coordinates!.y };
+        return { lat: selectedEvent.coordinates!.y, lng: selectedEvent.coordinates!.x };
       }
     }
     
     if (eventsWithCoordinates.length > 0) {
       const firstEvent = eventsWithCoordinates[0];
-      return { lat: firstEvent.coordinates!.x, lng: firstEvent.coordinates!.y };
+      return { lat: firstEvent.coordinates!.y, lng: firstEvent.coordinates!.x };
     }
     
     // Default to Hong Kong
@@ -122,7 +124,10 @@ const MapSection: React.FC<MapSectionProps> = ({
     mapTypeControl: false,
     streetViewControl: false,
     fullscreenControl: false,
-    zoomControl: true,
+    zoomControl: !isMobile, // Show zoom controls on desktop, hide on mobile
+    panControl: !isMobile,  // Show pan controls on desktop, hide on mobile
+    rotateControl: !isMobile, // Show rotate controls on desktop, hide on mobile
+    scaleControl: !isMobile, // Show scale controls on desktop, hide on mobile
     styles: [
       {
         featureType: 'poi',
@@ -130,7 +135,7 @@ const MapSection: React.FC<MapSectionProps> = ({
         stylers: [{ visibility: 'off' }]
       }
     ]
-  }), [mapCenter, mapZoom]);
+  }), [mapCenter, mapZoom, isMobile]);
 
   // Handle search result selection (only center map)
   const handleSelectResult = (result: SearchResult) => {
@@ -153,8 +158,8 @@ const MapSection: React.FC<MapSectionProps> = ({
     // Center map on the clicked event
     const event = eventsWithCoordinates.find(e => e.id === eventId);
     if (event && event.coordinates && mapControllerRef.current) {
-      const lat = Number(event.coordinates.x);
-      const lng = Number(event.coordinates.y);
+      const lat = Number(event.coordinates.y); // y = latitude
+      const lng = Number(event.coordinates.x); // x = longitude
       
       if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
         mapControllerRef.current.setCenterAndZoom({ lat, lng }, 15);
@@ -174,7 +179,7 @@ const MapSection: React.FC<MapSectionProps> = ({
     }
   }, [hoveredResult]);
   return (
-    <div className={`bg-white/90 backdrop-blur-md rounded-xl shadow-xl border border-pink-100 flex flex-col ${className}`}>
+    <div className={`bg-white/90 backdrop-blur-md flex flex-col ${isMobile ? '' : 'rounded-xl shadow-xl border border-pink-100'} ${className}`}>
       {/* Map Header */}
       <MapHeader
         onToggleSearch={() => setIsSearchOpen(!isSearchOpen)}
@@ -196,8 +201,8 @@ const MapSection: React.FC<MapSectionProps> = ({
       )}
 
       {/* Map Content */}
-      <div className="flex-1 p-4">
-        <div className="h-full bg-gray-100 rounded-lg relative overflow-hidden">
+      <div className={`flex-1 ${isMobile ? '' : 'p-4'}`}>
+        <div className={`h-full relative overflow-hidden ${isMobile ? '' : 'bg-gray-100 rounded-lg'}`}>
           {/* Event List Overlay */}
           <EventListOverlay
             events={eventsWithCoordinates}
@@ -206,7 +211,7 @@ const MapSection: React.FC<MapSectionProps> = ({
           />
 
           {/* Google Map */}
-          <GoogleMap
+          <PlannerGoogleMap
             markers={markers}
             showRoute={shouldShowRoute}
             onMapReady={handleMapReady}

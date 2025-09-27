@@ -18,10 +18,11 @@ class TextProcessingNode:
 - User events: Use get_user_events_list_tool when users ask about their schedule
 
 **PLACES & NAVIGATION**:
-- Find places: Use search_places_tool for restaurants, attractions, shopping(limit to 3 results max)
-- Show location: Use search_places_tool when users ask "where is X?" to trigger map location
-- Get directions: Use request_location_permission_tool when users ask "how can I get there?" to get their current location
-- Route calculation: After getting location permission, use control_map_tool for actual navigation
+- Find places: Use search_places_around_location_tool for restaurants, attractions, shopping (limit to 3 results max)
+- Show location: Use search_places_around_location_tool when users ask "where is X?" to trigger map location
+- Get directions: Use ask_starting_location_tool when users ask "how can I get there?" to ask about starting location. The tool will return structured data with message_type and destination - YOU must generate the appropriate message based on the message_type ("ask_starting_location" or "confirm_current_location") and destination
+- Route recommendations: When users provide GPS coordinates, use handle_location_with_coordinates_tool first, then generate_route_recommendations_tool to create structured route recommendations
+- Route calculation: After getting starting location, use control_map_tool for actual navigation
 
 
 **WEATHER**:
@@ -31,7 +32,12 @@ class TextProcessingNode:
 - Keep responses conversational and helpful
 - Don't include tool status messages in final responses
 - Stop after 1-2 tool calls maximum
-- Answer simple questions directly without tools"""
+- Answer simple questions directly without tools
+- **DO NOT hardcode route information** - Use handle_location_with_coordinates_tool first, then generate_route_recommendations_tool to generate structured route recommendations
+- When users provide GPS coordinates, use handle_location_with_coordinates_tool first, then generate_route_recommendations_tool to create structured recommendations
+- **GENERATE MESSAGES**: When tools return structured data (like ask_starting_location_tool), YOU must generate the actual conversational message to the user based on the message_type and context. For example:
+  - message_type: "ask_starting_location" → Generate a message asking where to start from
+  - message_type: "confirm_current_location" → Generate a message asking to confirm using current location"""
     
     def process(self, state: ConversationState) -> ConversationState:
         """Process text input and add system message using add_messages reducer"""

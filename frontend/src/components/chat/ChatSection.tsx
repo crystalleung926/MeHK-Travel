@@ -1,14 +1,18 @@
-import React, { useEffect } from 'react';
-import { MessageCircle, Minimize2, Plus } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { MessageCircle, Minimize2, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import { useChatStore } from '../../stores/chatStore';
 import { useUIStore } from '../../stores/uiStore';
 import { useScheduleStore } from '../../stores/scheduleStore';
-import { useMapStore } from '../../stores/mapStore';
+import { usePlannerMapStore } from '../../stores/plannerMapStore';
 import EventResponseParser from '../event/EventResponseParser';
 import HumanInterventionCard from './HumanInterventionCard';
+import StartingLocationSelector from './StartingLocationSelector';
+import RouteRecommendationCard from './RouteRecommendationCard';
+import GroupedRouteDisplay from './GroupedRouteDisplay';
 import type { EventData } from '../event/EventCard';
+import type { RouteRecommendation } from '../../types/routeRecommendation';
 
 interface ChatSectionProps {
   // Only UI state that needs to be controlled from outside
@@ -23,6 +27,11 @@ const ChatSection: React.FC<ChatSectionProps> = ({
   className = ""
 }) => {
   const { t } = useTranslation();
+  
+  // Auto-scroll refs
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const lastMessageRef = useRef<HTMLDivElement>(null);
   
   // Get chat state from chatStore
   const {
@@ -47,30 +56,23 @@ const ChatSection: React.FC<ChatSectionProps> = ({
     toggleChatMinimize: onToggleChatMinimize
   } = useUIStore();
 
-  // Get map actions from mapStore
-  const { calculateRoute } = useMapStore();
+  // Get map actions from planner map store
+  const { calculateRoute } = usePlannerMapStore();
+  
+  // Get chat actions from chat store
+  const { handleRouteButtonClick } = useChatStore();
 
   // Map control handler
   const handleMapControl = async (action: string, data: any) => {
-    console.log('🗺️ ChatSection: Map control action:', action, data);
-    
     if (action === 'calculate_route' && data.waypoints) {
       try {
-        console.log('🗺️ ChatSection: Calculating route with waypoints:', data.waypoints);
         await calculateRoute(data.waypoints);
-        console.log('🗺️ ChatSection: Route calculation completed');
       } catch (error) {
-        console.error('🗺️ ChatSection: Route calculation failed:', error);
+        // Handle error silently
       }
     } else if (action === 'add_marker' && data.marker_data) {
-      try {
-        console.log('🗺️ ChatSection: Adding marker:', data.marker_data);
-        // The map store will handle marker addition through the existing marker system
-        // This is just for logging - actual marker handling is done through the map components
-        console.log('🗺️ ChatSection: Marker data received for frontend processing');
-      } catch (error) {
-        console.error('🗺️ ChatSection: Marker addition failed:', error);
-      }
+      // The map store will handle marker addition through the existing marker system
+      // This is just for logging - actual marker handling is done through the map components
     }
   };
 
@@ -82,14 +84,12 @@ const ChatSection: React.FC<ChatSectionProps> = ({
     removePlannedEvent
   } = useScheduleStore();
 
-  // Wrap event handlers with debugging
+  // Wrap event handlers
   const onAddToSchedule = (event: EventData) => {
-    console.log('🎯 ChatSection: Adding event to schedule:', event);
     handleAddEventFromList(event);
   };
 
   const onAddToList = (event: EventData) => {
-    console.log('📝 ChatSection: Adding event to list:', event);
     handleAddEventFromList(event);
   };
 
@@ -130,7 +130,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
         await sendMessage(chatInput);
         setChatInput('');
       } catch (error) {
-        console.error('❌ Error sending message:', error);
+        // Handle error silently
       }
     }
   };
@@ -141,11 +141,23 @@ const ChatSection: React.FC<ChatSectionProps> = ({
     checkLocationPermissionStatus();
   }, [checkLocationPermissionStatus]);
 
-  // Debug human intervention
+  // Auto-scroll when messages stream/update
+  useEffect(() => {
+    // Align view so the last message starts at the top of the viewport
+    if (lastMessageRef.current) {
+      lastMessageRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    // Fallback to bottom anchor if last message ref not set yet
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [chatMessages, streamingResponse, isChatLoading]);
+
+  // Handle human intervention
   useEffect(() => {
     if (humanIntervention) {
-      console.log('🔍 ChatSection: humanIntervention detected:', humanIntervention);
-      console.log('🔍 ChatSection: locationPermissionGranted:', locationPermissionGranted);
+      // Handle human intervention if needed
     }
   }, [humanIntervention, locationPermissionGranted]);
   
@@ -160,38 +172,58 @@ const ChatSection: React.FC<ChatSectionProps> = ({
           <h3 className="font-semibold text-gray-800">{t('chat.title')}</h3>
         </div>
         <div className="flex items-center space-x-2">
-          {!isMobile && onToggleChatMinimize && (
+          {isMobile ? (
+            // Mobile: Show close button on the right
             <button
-              onClick={onToggleChatMinimize}
+              onClick={onToggleChat}
               className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-600"
-              aria-label={t('chat.minimizeChat')}
-              title={t('chat.minimizeChat')}
+              aria-label={t('chat.closeChat')}
+              title={t('chat.closeChat')}
             >
-              <Minimize2 size={16} />
+              <X size={16} />
             </button>
+          ) : (
+            // Desktop: Show minimize and new chat buttons
+            <>
+              {onToggleChatMinimize && (
+                <button
+                  onClick={onToggleChatMinimize}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-600"
+                  aria-label={t('chat.minimizeChat')}
+                  title={t('chat.minimizeChat')}
+                >
+                  <Minimize2 size={16} />
+                </button>
+              )}
+              <button
+                onClick={onClearChatHistory}
+                className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-600"
+                aria-label={t('chat.newChat')}
+                title={t('chat.newChat')}
+              >
+                <Plus size={16} />
+              </button>
+            </>
           )}
-          <button
-            onClick={onClearChatHistory}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-600"
-            aria-label={t('chat.newChat')}
-            title={t('chat.newChat')}
-          >
-            <Plus size={16} />
-          </button>
         </div>
       </div>
 
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div
+        ref={messagesContainerRef}
+        className="flex-1 overflow-y-auto p-4 space-y-4 chat-messages"
+        data-testid="chat-messages"
+      >
         {chatMessages.length === 0 ? (
           <div className="text-center text-gray-500 py-8">
             <MessageCircle size={48} className="mx-auto mb-4 text-gray-300" />
             <p>{t('chat.welcomeMessage')}</p>
           </div>
         ) : (
-          chatMessages.map((message) => (
+          chatMessages.map((message, idx) => (
             <div
               key={message.id}
+              ref={idx === chatMessages.length - 1 ? lastMessageRef : undefined}
               className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
@@ -204,7 +236,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                    message.metadata.state_data?.events?.length > 0 ||
                    message.metadata.state_data?.tool_results?.some((result: any) => 
                      result.tool_name === 'create_event_tool' || 
-                     result.tool_name === 'search_places_tool' ||
+                     result.tool_name === 'search_places_around_location_tool' ||
                      result.tool_name === 'get_user_events_list_tool' ||
                      result.tool_name === 'trip_planning_tool' ||
                      result.tool_name === 'control_map_tool'
@@ -234,11 +266,16 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                     {/* Render event card inside the message if metadata contains structured data */}
                     {message.metadata && message.metadata.is_complete && (
                       (() => {
+                        const toolResults = message.metadata.state_data?.tool_results || [];
+                        const uiWantsEventCards = toolResults.some((r: any) => r.result?.result?.ui_action === 'show_event_cards');
+                        const toolHasEvents = toolResults.some((r: any) => Array.isArray(r.result?.result?.events) && r.result.result.events.length > 0);
                         const hasEventData = message.metadata.hasStructuredEvent || 
-                          message.metadata.state_data?.events?.length > 0 ||
-                          message.metadata.state_data?.tool_results?.some((result: any) => 
+                          (message.metadata.state_data?.events?.length ?? 0) > 0 ||
+                          uiWantsEventCards || toolHasEvents ||
+                          toolResults.some((result: any) => 
                             result.tool_name === 'create_event_tool' || 
-                            result.tool_name === 'search_places_tool' ||
+                            result.tool_name === 'search_places_around_location_tool' ||
+                            result.tool_name === 'search_places_around_location_tool' ||
                             result.tool_name === 'get_user_events_list_tool' ||
                             result.tool_name === 'trip_planning_tool' ||
                             result.tool_name === 'control_map_tool'
@@ -259,6 +296,123 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                           </div>
                         );
                       })()
+                    )}
+                    
+                    {/* Render starting location selector if AI asks about starting location */}
+                    {(() => {
+                      const isAIMessage = message.role === 'assistant';
+                      const asksAboutStartingLocation = message.content?.toLowerCase()?.includes('starting location') ||
+                                                     message.content?.toLowerCase()?.includes('start from') ||
+                                                     message.content?.toLowerCase()?.includes('starting point') ||
+                                                     message.content?.includes('Where would you like to start from');
+
+                      // Detect structured tool signal
+                      const toolResults = message.metadata?.state_data?.tool_results || [];
+                      const askTool = toolResults.find((r: any) => r.tool_name === 'ask_starting_location_tool' || r.result?.result?.ui_action === 'show_starting_location_form');
+                      const toolWantsStart = !!askTool || toolResults.some((r: any) => r.result?.result?.ui_action === 'show_starting_location_form');
+
+                      return isAIMessage && (asksAboutStartingLocation || toolWantsStart);
+                    })() && (
+                      <StartingLocationSelector
+                        destination={(() => {
+                          const toolResults = message.metadata?.state_data?.tool_results || [];
+                          const askTool = toolResults.find((r: any) => r.tool_name === 'ask_starting_location_tool' || r.result?.result?.ui_action === 'show_starting_location_form');
+                          const toolDest = askTool?.result?.result?.destination;
+                          if (toolDest) return toolDest;
+                          const destinationMatch = message.content?.match(/route to ([^.]+)/i) || 
+                                                 message.content?.match(/plan a route to ([^.]+)/i) ||
+                                                 message.content?.match(/directions to ([^.]+)/i);
+                          return destinationMatch ? destinationMatch[1].trim() : 'your destination';
+                        })()}
+                        onLocationSelected={() => {
+                          // Handle location selected
+                        }}
+                        onCustomLocationSubmitted={() => {
+                          // Handle custom location submitted
+                        }}
+                      />
+                    )}
+                    
+                    {/* Render route button if message has route data */}
+                    {(() => {
+                      const hasMetadata = !!message.metadata;
+                      const hasShowRouteButton = message.metadata?.showRouteButton;
+                      const hasRouteData = message.metadata?.routeData;
+                      
+                      return hasMetadata && hasShowRouteButton && hasRouteData;
+                    })() && (
+                      <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1">
+                            <h4 className="text-sm font-medium text-blue-900 mb-1">Route Available</h4>
+                            <p className="text-xs text-blue-700">
+                              Click to show the route on the map with your location and destination markers.
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => handleRouteButtonClick(message.metadata?.routeData)}
+                            className="ml-3 px-4 py-2 bg-blue-500 text-white text-sm font-medium rounded-lg hover:bg-blue-600 transition-colors flex items-center space-x-2"
+                          >
+                            <span>🗺️</span>
+                            <span>Show Route</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Render routes if message has routes */}
+                    {(() => {
+                      // Check if there are routes to display
+                      const routes = message.metadata?.state_data?.routes || [];
+                      const toolResults = message.metadata?.state_data?.tool_results || [];
+                      const uiShowCards = toolResults.some((r: any) => r.result?.result?.ui_action === 'show_route_cards');
+                      const displayRoutes = routes
+                        .map((r: any) => ({ ...r, type: r.type === 'drive' ? 'driving' : r.type === 'walk' ? 'walking' : r.type }))
+                        .filter((route: any) => route.type && ['transit', 'driving', 'walking', 'general'].includes(route.type));
+                      if (uiShowCards && displayRoutes.length === 0) {
+                        // If backend signaled to show cards but types didn't match, show all as fallback
+                        return true;
+                      }
+                      
+                      return displayRoutes && Array.isArray(displayRoutes) && displayRoutes.length > 0;
+                    })() && (
+                      <div className="mt-4">
+                        <h4 className="text-sm font-medium text-gray-800 mb-3">
+                          🚌 {t('chat.routes.title')}
+                        </h4>
+                        {(() => {
+                          // Get routes from the unified routes data
+                          const routes = message.metadata?.state_data?.routes || [];
+                          const displayRoutes = routes
+                            .map((r: any) => ({ ...r, type: r.type === 'drive' ? 'driving' : r.type === 'walk' ? 'walking' : r.type }))
+                            .filter((route: any) => route.type && ['transit', 'driving', 'walking', 'general'].includes(route.type));
+                          
+                          return (
+                            <GroupedRouteDisplay
+                              routes={displayRoutes.length ? displayRoutes : routes}
+                              onShowOnMap={(rec: RouteRecommendation) => {
+                                // Handle show on map - dispatch event to map
+                                if (rec.mapData) {
+                                  const event = new CustomEvent('showRouteOnMap', {
+                                    detail: {
+                                      startCoordinates: rec.mapData.startCoordinates,
+                                      endCoordinates: rec.mapData.endCoordinates,
+                                      waypoints: rec.mapData.waypoints,
+                                      routeType: rec.type || 'general',
+                                      recommendation: rec
+                                    }
+                                  });
+                                  window.dispatchEvent(event);
+                                }
+                              }}
+                              onAddToEvent={(rec: RouteRecommendation) => {
+                                // Handle add to event - this will be handled by the store
+                                console.log('ChatSection: Route added to event:', rec);
+                              }}
+                            />
+                          );
+                        })()}
+                      </div>
                     )}
                   </div>
                 )}
@@ -282,6 +436,9 @@ const ChatSection: React.FC<ChatSectionProps> = ({
               </div>
               )}
               
+        {/* anchor for auto-scroll */}
+        <div ref={messagesEndRef} />
+        
         {/* show error status*/}
         {chatError && (
           <div className="flex justify-start">

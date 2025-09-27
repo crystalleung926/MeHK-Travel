@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, Calendar } from 'lucide-react';
 import { useUIStore } from '../stores/uiStore';
 import { useWeatherStore } from '../stores/weatherStore';
 import { useScheduleStore } from '../stores/scheduleStore';
@@ -57,6 +57,7 @@ const AIPlannerPage: React.FC = () => {
             {/* Map Section */}
             <MapSection 
               isMinimized={isChatMinimized}
+              isMobile={false}
             />
 
             {/* Chat Section */}
@@ -70,7 +71,16 @@ const AIPlannerPage: React.FC = () => {
         {/* Mobile Layout */}
         {isMobile && (
           <div className="h-full flex flex-col">
-            {/* Mobile Events Section */}
+            {/* Mobile Map Section - Full screen with navigation bar space */}
+            <div className={`fixed top-20 left-0 right-0 bottom-20 transition-all duration-300 ${isBottomSheetOpen ? 'top-1/3' : 'top-20'}`}>
+              <MapSection 
+                isMinimized={false}
+                className="h-full"
+                isMobile={true}
+              />
+            </div>
+
+            {/* Mobile Events Section - Bottom Sheet */}
             <MobileEventsSection
               isBottomSheetOpen={isBottomSheetOpen}
               onToggleBottomSheet={toggleBottomSheet}
@@ -87,14 +97,29 @@ const AIPlannerPage: React.FC = () => {
                 />
               </div>
             )}
+
+            {/* Mobile Bottom Sheet Trigger Button - Sticky Tab Style */}
+            {!isBottomSheetOpen && (
+              <div className="fixed bottom-20 left-0 right-0 z-30 flex justify-center">
+                <button
+                  onClick={toggleBottomSheet}
+                  className="bg-white hover:bg-gray-50 text-pink-500 px-8 py-3 rounded-t-2xl transition-all duration-300 flex items-center space-x-2 border border-pink-200"
+                  aria-label="Open events"
+                >
+                  <Calendar size={20} className="text-pink-500" />
+                  <span className="font-medium text-pink-500">查看行程 ({getEventsForCurrentDay().length} 個活動)</span>
+                  <div className="w-2 h-2 bg-pink-500 rounded-full"></div>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
         {/* Floating Chat Button for Desktop when minimized */}
-        {isChatMinimized && (
+        {isChatMinimized &&!isMobile && (
           <button
             onClick={toggleChat}
-            className="fixed bottom-6 right-6 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white p-4 rounded-full shadow-lg transition-colors z-30"
+            className="fixed bottom-6 right-6 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white p-4 rounded-full transition-colors z-30"
             aria-label="Open chat"
           >
             <MessageCircle size={24} />

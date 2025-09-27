@@ -60,13 +60,19 @@ class AIRouterWorkflow:
         
         # Filter for router-relevant tools
         router_tool_names = [
-            'search_places_tool',
-            'get_place_details_tool',
+            'search_places_around_location_tool',
             'control_map_tool',
             'get_nearby_facilities_tool',
-            'request_location_permission_tool',
-            'handle_location_permission_tool',
-            'get_weather_tool'
+            # 'request_location_permission_tool',  # Commented out - using new starting location flow
+            # 'handle_location_permission_tool',  # Commented out - using new starting location flow
+            'get_weather_tool',
+            # New starting location tools
+            'ask_starting_location_tool',
+            'handle_starting_location_choice_tool',
+            'geocode_starting_location_tool',
+            'handle_direct_location_tool',
+            'handle_location_with_coordinates_tool',
+            'generate_route_recommendations_tool'
         ]
         
         router_tools = []
@@ -186,3 +192,4 @@ class AIRouterWorkflow:
                 "error": str(e),
                 "metadata": {"workflow": "router"}
             }
+

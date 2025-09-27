@@ -18,6 +18,7 @@ interface ChatStoreState extends ChatState {
   checkLocationPermissionStatus: () => Promise<void>;
   clearMessages: () => void;
   setChatInput: (input: string) => void;
+  handleRouteButtonClick: (routeData: any) => void;
   cleanup: () => void;
   
   // Internal state
@@ -161,6 +162,12 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
         messageMetadata: message.metadata
       });
       
+      // Check if the current streaming message has route data
+      const currentMessage = messages.find(msg => msg.id === currentStreamingMessageId);
+      if (currentMessage) {
+        console.log('🎯 ChatStore: Current message metadata before completion:', currentMessage.metadata);
+      }
+      
       if (currentStreamingMessageId) {
         // Update the existing streaming message
         console.log('🔄 ChatStore: Updating existing streaming message:', currentStreamingMessageId);
@@ -172,8 +179,8 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
                   ...msg, 
                   content: finalContent,
                   metadata: {
-                    ...msg.metadata,
-                    ...message.metadata,
+                    ...msg.metadata, // Keep existing metadata (including route data)
+                    ...message.metadata, // Add new metadata
                     is_complete: true
                   }
                 }
@@ -200,8 +207,8 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
                     ...msg, 
                     content: finalContent,
                     metadata: {
-                      ...msg.metadata,
-                      ...message.metadata,
+                      ...msg.metadata, // Keep existing metadata (including route data)
+                      ...message.metadata, // Add new metadata
                       is_complete: true
                     }
                   }
@@ -308,6 +315,41 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
       if (statusData && statusData.message) {
         set({ currentStatus: statusData.message });
       }
+      
+      // Handle route button data
+      if (statusData && statusData.result && statusData.result.action === 'show_route_button') {
+        console.log('🗺️ ChatStore: Route button data received:', statusData.result);
+        console.log('🗺️ ChatStore: Route data:', statusData.result.route_data);
+        
+        // Store route data for the current message
+        const { currentStreamingMessageId, messages } = get();
+        console.log('🗺️ ChatStore: Current streaming message ID:', currentStreamingMessageId);
+        console.log('🗺️ ChatStore: Current messages count:', messages.length);
+        
+        if (currentStreamingMessageId) {
+          console.log('🗺️ ChatStore: Storing route data for message:', currentStreamingMessageId);
+          const updatedMessages = messages.map(msg => {
+            if (msg.id === currentStreamingMessageId) {
+              console.log('🗺️ ChatStore: Updating message:', msg.id, 'with route data');
+              return { 
+                ...msg, 
+                metadata: {
+                  ...msg.metadata,
+                  routeData: statusData.result.route_data,
+                  showRouteButton: true
+                }
+              };
+            }
+            return msg;
+          });
+          
+          set({ messages: updatedMessages });
+          console.log('🗺️ ChatStore: Route data stored successfully');
+          console.log('🗺️ ChatStore: Updated message metadata:', updatedMessages.find(msg => msg.id === currentStreamingMessageId)?.metadata);
+        } else {
+          console.error('🗺️ ChatStore: No current streaming message ID to store route data');
+        }
+      }
     } else if (message.type === 'error') {
       console.error('❌ ChatStore: Error message received:', message);
       set({
@@ -347,6 +389,22 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
       
       // Clear human intervention after handling
       set({ humanIntervention: null });
+      
+      // Send follow-up message to AI to continue conversation and provide recommendations
+      if (granted) {
+        console.log('📍 Sending follow-up message to AI for recommendations');
+        const destination = humanIntervention.destination;
+        
+        // Get the last user message to maintain context
+        const { messages } = get();
+        const lastUserMessage = messages.filter(msg => msg.role === 'user').pop();
+        const originalQuery = lastUserMessage?.content || 'the destination';
+        
+        const followUpMessage = `I've granted location permission for the route to ${originalQuery}. Please provide transportation recommendations and assistance for getting there from my current location. The destination coordinates are ${destination.lat}, ${destination.lng}.`;
+        console.log('📍 Follow-up message:', followUpMessage);
+        await get().sendMessage(followUpMessage);
+        console.log('📍 Follow-up message sent successfully');
+      }
     } catch (error) {
       console.error('Location permission handling error:', error);
       set({ error: `Location permission handling failed: ${error}` });
@@ -383,6 +441,30 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
   // Set chat input
   setChatInput: (input: string) => {
     set({ chatInput: input });
+  },
+  
+  // Handle route button click
+  handleRouteButtonClick: (routeData: any) => {
+    console.log('🗺️ ChatStore: Route button clicked with data:', routeData);
+    
+    // This will be handled by the map component through the existing map control system
+    // The map component will listen for this action and display the route
+    if (routeData && routeData.waypoints) {
+      console.log('🗺️ ChatStore: Dispatching showRoute event with waypoints:', routeData.waypoints);
+      // Dispatch a custom event that the map component can listen to
+      const event = new CustomEvent('showRoute', {
+        detail: {
+          action: 'calculate_route',
+          waypoints: routeData.waypoints,
+          userLocation: routeData.user_location,
+          destination: routeData.destination
+        }
+      });
+      window.dispatchEvent(event);
+      console.log('🗺️ ChatStore: showRoute event dispatched');
+    } else {
+      console.error('🗺️ ChatStore: Invalid route data:', routeData);
+    }
   },
   
   // Cleanup

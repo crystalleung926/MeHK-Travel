@@ -5,7 +5,7 @@ import os
 import logging
 import sys
 
-
+from app.config.api_config import initialize_api_config
 from app.routes.place import place_bp
 from app.routes.chat import chat_bp
 from app.routes.weather import weather_bp
@@ -18,6 +18,12 @@ def create_app() -> Flask:
     app = Flask(__name__)
     app.url_map.strict_slashes = False  # Allow both /api/v1/place and /api/v1/place/
     load_dotenv()
+    
+    # Initialize API configuration
+    if not initialize_api_config():
+        logging.error("❌ Failed to initialize API configuration. Application may not work properly.")
+        # Don't exit here - let the application start but log the error
+        # This allows for graceful degradation
     
     # Configure logging
     configure_logging(app)

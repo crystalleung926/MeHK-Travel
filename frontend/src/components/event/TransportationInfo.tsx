@@ -186,3 +186,4 @@ const TransportationInfo: React.FC<TransportationInfoProps> = ({ directions, cla
 };
 
 export default TransportationInfo;
+

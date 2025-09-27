@@ -42,30 +42,12 @@ def stream_text_router():
         def generate_response():
             try:
                 # Process text input with AI Router workflow
-                async def process_router():
-                    async for chunk in voice_controller.process_text_input_stream(
-                        text=text,
-                        user_id=user_id,
-                        session_id=session_id,
-                        workflow_type="router"  # Different workflow for routing
-                    ):
-                        yield chunk
-                
-                # Run the async generator
-                import asyncio
-                loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(loop)
-                
-                try:
-                    async_gen = process_router()
-                    while True:
-                        try:
-                            chunk = loop.run_until_complete(async_gen.__anext__())
-                            yield f"data: {json.dumps(chunk)}\n\n"
-                        except StopAsyncIteration:
-                            break
-                finally:
-                    loop.close()
+                for chunk in voice_controller.process_text_input_stream(
+                    text=text,
+                    user_id=user_id,
+                    session_id=session_id
+                ):
+                    yield f"data: {json.dumps(chunk)}\n\n"
                     
             except Exception as e:
                 logger.error(f"AI Router: Error in generate_response: {e}")
@@ -142,3 +124,4 @@ def not_found(error):
 @ai_router_bp.errorhandler(500)
 def internal_error(error):
     return jsonify({'error': 'AI Router internal server error'}), 500
+

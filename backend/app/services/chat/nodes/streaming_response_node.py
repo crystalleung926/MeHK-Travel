@@ -102,6 +102,15 @@ class StreamingResponseNode:
             self._stream_place_details(structured_data)
         elif 'weather' in tool_name:
             self._stream_weather_details(structured_data)
+        elif 'itinerary' in tool_name or 'trip_plan' in tool_name or tool_name == 'create_multi_day_trip_plan':
+            # Stream a compact summary line; cards are handled by EventResponseParser on the frontend
+            plan_days = structured_data.get('days', []) or structured_data.get('plan', {}).get('days', [])
+            if plan_days:
+                self.streaming_chunks.append({
+                    'type': 'text',
+                    'content': f"Planned {len(plan_days)} day(s) itinerary.\n",
+                    'timestamp': self._get_timestamp()
+                })
         
         # Add recommendations
         recommendations = result.get('recommendations', [])
@@ -305,7 +314,7 @@ class StreamingResponseNode:
         name_mapping = {
             'search_hk_events_tool': '🎭 Events & Activities',
             'search_events_by_description_tool': '🔍 Event Search',
-            'search_places_tool': '📍 Places & Attractions',
+            'search_places_around_location_tool': '📍 Places & Attractions',
             'get_weather_tool': '🌤️ Weather Information'
         }
         return name_mapping.get(tool_name, tool_name.replace('_', ' ').title())

@@ -302,3 +302,4 @@ def clear_user_events(user_id: str = "default_user") -> None:
     """Clear all events for a user (helper function)"""
     _user_events_storage[user_id] = []
 
+

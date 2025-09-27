@@ -116,7 +116,32 @@
     "minimizeChat": "最小化聊天",
     "expandChat": "展开聊天",
     "newChat": "新对话",
-    "clearHistory": "清除对话记录"
+    "clearHistory": "清除对话记录",
+    "closeChat": "关闭聊天",
+    "routes": {
+      "title": "路线",
+      "departureIn": "出发时间",
+      "travelTime": "行程时间",
+      "showOnMap": "在地图上显示",
+      "navigate": "导航",
+      "openInGoogleMaps": "在 Google 地图中打开",
+      "stops": "站",
+      "departuresEvery": "班次间隔",
+      "addEvent": "添加事件",
+      "addEventFromRoute": "从{{method}}路线添加事件",
+      "createEventTooltip": "从此路线创建事件",
+      "createEventFromRouteTooltip": "从此类别的第一条路线创建事件",
+      "creatingEvent": "创建中...",
+      "eventCreated": "事件已创建",
+      "eventCreatedFrom": "已从{{method}}创建事件",
+      "creatingEventProgress": "正在创建事件...",
+      "methods": {
+        "transit": "公共交通",
+        "driving": "开车",
+        "walking": "步行",
+        "general": "一般"
+      }
+    }
   },
   "language": {
     "switch": "切换语言",

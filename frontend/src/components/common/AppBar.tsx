@@ -39,6 +39,7 @@ const AppBar: React.FC = () => {
     }
   };
 
+
   return (
     <div className="bg-white shadow-lg border-b border-pink-200 p-4 z-10">
       <div className="flex items-center justify-between">
@@ -62,6 +63,7 @@ const AppBar: React.FC = () => {
           </div>
         )}
       </div>
+
     </div>
   );
 };

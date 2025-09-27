@@ -13,7 +13,7 @@ class ToolResultProcessorNode:
         self.supported_tools = [
             'search_hk_events_tool',
             'search_events_by_description_tool', 
-            'search_places_tool',
+            'search_places_around_location_tool',
             'get_weather_tool'
         ]
     

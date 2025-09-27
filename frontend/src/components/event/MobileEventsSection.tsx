@@ -120,6 +120,11 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
       return <div className="w-6 h-6 bg-gray-400 rounded-full flex items-center justify-center text-white text-xs">🏠</div>;
     }
     
+    // Check if weatherData exists and has condition property
+    if (!weatherData || !weatherData.condition) {
+      return <div className="w-6 h-6 bg-gray-400 rounded-full flex items-center justify-center text-white text-xs">🌤️</div>;
+    }
+    
     const condition = weatherData.condition.toLowerCase();
     if (condition.includes('sunny') || condition.includes('clear')) {
       return <div className="w-6 h-6 bg-yellow-400 rounded-full flex items-center justify-center text-white text-xs">☀️</div>;
@@ -156,7 +161,7 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
       } h-[70vh] flex flex-col`}
     >
       {/* Close Button */}
-      <div className="flex justify-end p-3">
+      <div className="flex justify-end p-3 border-b border-gray-100">
         <button
           onClick={onToggleBottomSheet}
           className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors"
@@ -243,9 +248,7 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
                                 {event.sequenceNumber}
                               </div>
                             )}
-                            <div className="w-6 h-6 bg-gray-500 rounded-full flex items-center justify-center text-white text-xs">
-                              {onGetWeatherIcon(event.isIndoor)}
-                            </div>
+                            {onGetWeatherIcon(event.isIndoor)}
                           </div>
                     <div className="flex space-x-1">
                       <button

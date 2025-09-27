@@ -9,13 +9,57 @@ immediate state updates when tools execute.
 import json
 import logging
 from typing import Dict, Any, List, Optional
-from app.models.state_data import EventData, PlaceData, WeatherData, RouteData
+from app.models.state_data import EventData, PlaceData, WeatherData, RouteData, RouteStep
 
 logger = logging.getLogger(__name__)
 
 
 class ToolResultHandler:
     """Handles tool result parsing and direct state updates"""
+    
+    # Tool type mapping for better routing - ONLY ACTUAL EXISTING TOOLS
+    TOOL_TYPES = {
+        # Location tools (4 tools)
+        "handle_location_with_coordinates_tool": "location",
+        "handle_direct_location_tool": "location",
+        "ask_starting_location_tool": "location",
+        "handle_starting_location_choice_tool": "location",
+        "geocode_starting_location_tool": "location",
+        
+        # Route tools (1 tool)
+        "generate_route_recommendations_tool": "route",
+        
+        # Event tools (11 tools)
+        "create_event_tool": "event",
+        "create_event_interactive_tool": "event",
+        "get_event_creation_form_tool": "event",
+        "search_hk_events_tool": "event",
+        "search_events_by_description_tool": "event",
+        "select_event_tool": "event",
+        "process_event_selection": "event",
+        "select_events_tool": "event",
+        "get_event_details_tool": "event",
+        "create_itinerary_tool": "event",
+        "create_multi_day_trip_plan": "event",
+        "get_hong_kong_attractions": "event",
+        "get_user_events_list_tool": "event",
+        "add_event_to_user_list_tool": "event",
+        "remove_event_from_user_list_tool": "event",
+        
+        # Place tools (1 tool)
+        "search_places_around_location_tool": "place",
+        
+        # Weather tools (1 tool)
+        "get_weather_tool": "weather",
+        
+        # Map tools (2 tools)
+        "control_map_tool": "map",
+        "get_nearby_facilities_tool": "map",
+        "suggest_route_optimization_tool": "map",
+        
+        # Web search tools (1 tool)
+        "web_search_tool": "web_search",
+    }
     
     @staticmethod
     def handle_tool_result(tool_name: str, parsed_result: Any, state) -> bool:
@@ -45,21 +89,29 @@ class ToolResultHandler:
             if not isinstance(result_dict, dict):
                 return False
             
-            # Route to specific handlers based on tool name
-            if "event" in tool_name.lower():
-                return ToolResultHandler._handle_event_tool(tool_name, result_dict, state)
-            elif "place" in tool_name.lower():
-                return ToolResultHandler._handle_place_tool(tool_name, result_dict, state)
-            elif "weather" in tool_name.lower():
-                return ToolResultHandler._handle_weather_tool(tool_name, result_dict, state)
-            elif "route" in tool_name.lower():
-                return ToolResultHandler._handle_route_tool(tool_name, result_dict, state)
-            elif "schedule" in tool_name.lower() or "plan" in tool_name.lower():
-                return ToolResultHandler._handle_schedule_tool(tool_name, result_dict, state)
-            elif "map" in tool_name.lower():
-                return ToolResultHandler._handle_map_tool(tool_name, result_dict, state)
+            # Route to specific handlers based on tool type
+            tool_type = ToolResultHandler.TOOL_TYPES.get(tool_name, "unknown")
+            logger.info(f"🔧 Routing tool '{tool_name}' with type '{tool_type}'")
             
-            return False
+            if tool_type == "event":
+                return ToolResultHandler._handle_event_tool(tool_name, result_dict, state)
+            elif tool_type == "place":
+                return ToolResultHandler._handle_place_tool(tool_name, result_dict, state)
+            elif tool_type == "weather":
+                return ToolResultHandler._handle_weather_tool(tool_name, result_dict, state)
+            elif tool_type == "location":
+                return ToolResultHandler._handle_location_tool(tool_name, result_dict, state)
+            elif tool_type == "route":
+                return ToolResultHandler._handle_route_tool(tool_name, result_dict, state)
+            elif tool_type == "schedule":
+                return ToolResultHandler._handle_schedule_tool(tool_name, result_dict, state)
+            elif tool_type == "map":
+                return ToolResultHandler._handle_map_tool(tool_name, result_dict, state)
+            elif tool_type == "web_search":
+                return ToolResultHandler._handle_web_search_tool(tool_name, result_dict, state)
+            else:
+                logger.warning(f"⚠️ Unknown tool type '{tool_type}' for tool '{tool_name}'")
+                return False
             
         except Exception as e:
             logger.error(f"Error handling tool result for {tool_name}: {e}")
@@ -148,7 +200,7 @@ class ToolResultHandler:
             if not result_dict.get("success", False):
                 return False
             
-            # Handle single place (get_place_details_tool)
+            # Handle single place details
             if "place" in result_dict:
                 place_data = result_dict["place"]
                 place_obj = PlaceData(
@@ -172,21 +224,26 @@ class ToolResultHandler:
                 logger.info(f"✅ Added place '{place_data.get('name')}' directly to state")
                 return True
             
-            # Handle multiple places (search_places_tool)
+            # Handle multiple places (search_places_around_location_tool)
             elif "places" in result_dict:
                 places = result_dict.get("places", [])
                 for place_data in places:
+                    # Handle both old format and new format from places_around_location_tool
+                    position = place_data.get("position", {})
+                    latitude = position.get("lat") if position else place_data.get("latitude")
+                    longitude = position.get("lng") if position else place_data.get("longitude")
+                    
                     place_obj = PlaceData(
                         name=place_data.get("name", ""),
                         address=place_data.get("address", ""),
                         description=place_data.get("description"),
                         rating=place_data.get("rating"),
-                        price_level=place_data.get("price_level"),
-                        place_type=place_data.get("place_type"),
+                        price_level=place_data.get("price_level") or place_data.get("priceLevel"),
+                        place_type=place_data.get("place_type") or place_data.get("category"),
                         url=place_data.get("url"),
                         website=place_data.get("website"),
-                        latitude=place_data.get("latitude"),
-                        longitude=place_data.get("longitude"),
+                        latitude=latitude,
+                        longitude=longitude,
                         opening_hours=place_data.get("opening_hours"),
                         photos=place_data.get("photos", [])
                     )
@@ -237,16 +294,87 @@ class ToolResultHandler:
             return False
     
     @staticmethod
+    def _handle_location_tool(tool_name: str, result_dict: Dict[str, Any], state) -> bool:
+        """Handle location-related tools that return recommendations"""
+        try:
+            if not result_dict.get("success", False):
+                return False
+            
+            # Handle route recommendations from location tools
+            recommendations = result_dict.get("recommendations", [])
+            if recommendations:
+                if not hasattr(state, 'recommendations') or state.recommendations is None:
+                    state.recommendations = []
+                state.recommendations.extend(recommendations)
+                logger.info(f"✅ Added {len(recommendations)} routes from {tool_name} to state")
+                return True
+            
+            return False
+            
+        except Exception as e:
+            logger.error(f"Error handling location tool {tool_name}: {e}")
+            return False
+    
+    @staticmethod
     def _handle_route_tool(tool_name: str, result_dict: Dict[str, Any], state) -> bool:
         """Handle route-related tools"""
         try:
             if not result_dict.get("success", False):
                 return False
             
+            # Handle route recommendations (new format) - convert to RouteData objects
+            recommendations = result_dict.get("recommendations", [])
+            if recommendations:
+                for route_data in recommendations:
+                    # Convert steps to RouteStep objects
+                    steps = []
+                    for step_data in route_data.get("steps", []):
+                        step_obj = RouteStep(
+                            id=step_data.get("id", ""),
+                            type=step_data.get("type", ""),
+                            startTime=step_data.get("startTime", ""),
+                            locationName=step_data.get("locationName", ""),
+                            durationMinutes=step_data.get("durationMinutes"),
+                            status=step_data.get("status", "upcoming"),
+                            details=step_data.get("details")
+                        )
+                        steps.append(step_obj)
+                    
+                    # Create RouteData object from route recommendation
+                    route_obj = RouteData(
+                        id=route_data.get("id", ""),
+                        name=f"Route to {route_data.get('steps', [{}])[-1].get('locationName', 'Destination')}",
+                        description=f"{route_data.get('type', 'route').title()} route - {route_data.get('totalTravelTimeMinutes', 0)} minutes",
+                        departureCountdownMinutes=route_data.get("departureCountdownMinutes"),
+                        totalTravelTimeMinutes=route_data.get("totalTravelTimeMinutes"),
+                        total_duration=route_data.get("totalTravelTimeMinutes"),  # For backward compatibility
+                        estimatedArrivalTime=route_data.get("estimatedArrivalTime"),
+                        routeSummaryIcons=route_data.get("routeSummaryIcons", []),
+                        steps=steps,
+                        total_distance=route_data.get('mapData', {}).get('distanceMeters', 0) / 1000 if route_data.get('mapData', {}).get('distanceMeters') else None,
+                        transportation_mode=route_data.get("type", "unknown"),  # For backward compatibility
+                        type=route_data.get("type"),
+                        ticketPrice=route_data.get("ticketPrice"),
+                        mapData=route_data.get("mapData"),
+                        waypoints=route_data.get("mapData", {}).get("waypoints", []),  # For backward compatibility
+                        navigationUrl=route_data.get("navigationUrl"),
+                        map_url=route_data.get("navigationUrl"),  # For backward compatibility
+                        priority=route_data.get("priority")
+                    )
+                    
+                    if not hasattr(state, 'routes') or state.routes is None:
+                        state.routes = []
+                    state.routes.append(route_obj.dict())
+                
+                logger.info(f"✅ Added {len(recommendations)} routes from {tool_name} to state")
+                return True
+            
+            # Handle traditional routes (fallback) - convert to RouteData objects
             routes = result_dict.get("routes", [])
             for route_data in routes:
                 route_obj = RouteData(
-                    route_id=route_data.get("route_id", ""),
+                    id=route_data.get("route_id", ""),
+                    route_id=route_data.get("route_id", ""),  # For backward compatibility
                     name=route_data.get("name", ""),
                     description=route_data.get("description"),
                     total_distance=route_data.get("total_distance"),
@@ -261,8 +389,11 @@ class ToolResultHandler:
                     state.routes = []
                 state.routes.append(route_obj.dict())
             
-            logger.info(f"✅ Added {len(routes)} routes from {tool_name} to state")
-            return True
+            if routes:
+                logger.info(f"✅ Added {len(routes)} routes from {tool_name} to state")
+                return True
+            
+            return False
             
         except Exception as e:
             logger.error(f"Error handling route tool {tool_name}: {e}")
@@ -312,6 +443,19 @@ class ToolResultHandler:
             
         except Exception as e:
             logger.error(f"Error handling schedule tool {tool_name}: {e}")
+            return False
+    
+    @staticmethod
+    def _handle_web_search_tool(tool_name: str, result_dict: Dict[str, Any], state) -> bool:
+        """Handle web search tools"""
+        try:
+            # Web search tools typically don't need special state handling
+            # They just return search results that are used by the AI
+            logger.info(f"✅ Web search tool {tool_name} executed successfully")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error handling web search tool {tool_name}: {e}")
             return False
     
     @staticmethod

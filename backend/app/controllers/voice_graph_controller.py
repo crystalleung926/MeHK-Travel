@@ -344,9 +344,11 @@ class VoiceGraphController:
         tool_messages = {
             "search_hk_events_tool": "🔍 Searching for Hong Kong events and activities...",
             "select_event_tool": "📅 Presenting event options for your selection...",
-            "search_places_tool": "📍 Searching for places and attractions...",
+            "search_places_around_location_tool": "📍 Searching for places and attractions...",
             "get_weather_tool": "🌤️ Checking weather conditions...",
-            "generate_route_map_tool": "🗺️ Creating your personalized route map...",
+            "create_multi_day_trip_plan": "🧭 Creating your multi-day trip plan...",
+            "create_itinerary_tool": "🗓️ Building an itinerary...",
+            # Removed hardcoded route_map_tool - using proper route recommendation tools instead
             "unknown_tool": "🔧 Using tool..."
         }
         return tool_messages.get(tool_name, f"🔧 Using {tool_name}...")

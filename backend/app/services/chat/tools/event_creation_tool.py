@@ -4,7 +4,7 @@ import logging
 import json
 from datetime import datetime, date
 from app.utils.event_model import EventModel
-from app.models.transportation_model import TransportationGenerator
+# Removed hardcoded transportation model - using web search instead
 
 logger = logging.getLogger(__name__)
 
@@ -175,8 +175,16 @@ def create_event_tool(
         # Auto-generate transportation directions if not provided
         if not directions or not directions.strip():
             logger.info(f"Auto-generating transportation directions for location: {location}")
-            directions = TransportationGenerator.generate_simple_directions(location.strip())
-            event_data["directions"] = directions
+            # Use web search to get real transportation information
+            try:
+                from .langchain_web_tools import web_search_tool
+                search_query = f"transportation directions to {location.strip()} Hong Kong MTR bus routes"
+                directions = web_search_tool(search_query, max_results=3, search_type="places")
+                event_data["directions"] = directions
+            except Exception as e:
+                logger.warning(f"Failed to get transportation info via web search: {e}")
+                # Fallback to simple message
+                event_data["directions"] = f"Please check transportation options to {location.strip()}"
         else:
             event_data["directions"] = directions.strip()
         
@@ -237,7 +245,8 @@ def create_event_tool(
                 "event_form": event_form,
                 "event_data": _serialize_event_data(event_model.to_dict()),
                 "validation_passed": True,
-                "recommendations": _get_event_recommendations(event_model)
+                "recommendations": _get_event_recommendations(event_model),
+                "ui_action": "show_event_cards"
             }
             
             logger.info(f"✅ create_event_tool completed successfully for event: {event_name}")

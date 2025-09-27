@@ -27,3 +27,4 @@ const RecordingIndicator: React.FC<RecordingIndicatorProps> = ({
 };
 
 export default RecordingIndicator;
+

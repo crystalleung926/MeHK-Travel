@@ -28,6 +28,8 @@ export { default as HumanInterventionCard } from './chat/HumanInterventionCard'
 // Map Components
 export { default as MapSection } from './map/MapSection'
 export { default as GoogleMap } from './map/GoogleMap'
+export { default as PlannerGoogleMap } from './map/PlannerGoogleMap'
+export { default as RouterGoogleMap } from './map/RouterGoogleMap'
 export { default as MapSearch } from './map/MapSearch'
 export { default as MapHeader } from './map/MapHeader'
 export { default as PlaceCard } from './map/PlaceCard'

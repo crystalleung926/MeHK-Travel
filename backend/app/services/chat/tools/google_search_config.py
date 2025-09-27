@@ -20,7 +20,7 @@ class GoogleSearchConfig:
         """Get Google Custom Search API configuration"""
         config = {
             "api_key": os.getenv("CUSTOM_SEARCH_KEY", ""),
-            "search_engine_id": os.getenv("GOOGLE_SEARCH_ENGINE_ID", ""),
+            "search_engine_id": os.getenv("GOOGLE_CSE_ID", ""),
             "base_url": "https://www.googleapis.com/customsearch/v1"
         }
         
@@ -28,7 +28,7 @@ class GoogleSearchConfig:
         if not config["api_key"]:
             logger.warning("CUSTOM_SEARCH_KEY environment variable not set")
         if not config["search_engine_id"]:
-            logger.warning("GOOGLE_SEARCH_ENGINE_ID environment variable not set")
+            logger.warning("GOOGLE_CSE_ID environment variable not set")
             
         return config
     
@@ -93,7 +93,7 @@ def validate_google_search_setup() -> bool:
         return False
     
     if not config["search_engine_id"]:
-        logger.error("❌ GOOGLE_SEARCH_ENGINE_ID not found in environment variables")
+        logger.error("❌ GOOGLE_CSE_ID not found in environment variables")
         return False
     
     logger.info("✅ Google Custom Search API configuration found")
@@ -111,7 +111,7 @@ def get_setup_instructions() -> str:
     4. Create a Custom Search Engine at: https://cse.google.com/
     5. Set environment variables:
        - CUSTOM_SEARCH_KEY=your_api_key_here
-       - GOOGLE_SEARCH_ENGINE_ID=your_search_engine_id_here
+       - GOOGLE_CSE_ID=your_search_engine_id_here
     
     Note: Free tier provides 100 searches per day
     """

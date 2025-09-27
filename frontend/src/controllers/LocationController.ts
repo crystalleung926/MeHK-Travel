@@ -56,24 +56,102 @@ export class LocationController {
       let errorMessage: string | null = null;
 
       if (granted) {
-        const result: LocationResult = await requestLocationPermission();
-        locationData = result.location || null;
-        errorMessage = result.error || null;
+        // Use the improved GPS location detection
+        try {
+          console.log('📍 Requesting GPS location with high accuracy...');
+          
+          if (!navigator.geolocation) {
+            throw new Error('Geolocation not supported');
+          }
+          
+          // Try multiple times to get GPS location
+          let attempts = 0;
+          const maxAttempts = 3;
+          let position: GeolocationPosition | null = null;
+          
+          while (attempts < maxAttempts && !position) {
+            attempts++;
+            console.log(`📍 GPS attempt ${attempts}/${maxAttempts}`);
+            
+            try {
+              position = await new Promise<GeolocationPosition>((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                  enableHighAccuracy: true, // Force GPS, not IP-based
+                  timeout: 30000, // 30 seconds for GPS to get a fix
+                  maximumAge: 0 // Always get fresh location
+                });
+              });
+              
+              const accuracy = position.coords.accuracy;
+              console.log('📍 GPS Location detected:', {
+                lat: position.coords.latitude,
+                lng: position.coords.longitude,
+                accuracy: accuracy,
+                altitude: position.coords.altitude,
+                timestamp: new Date(position.timestamp).toISOString()
+              });
+              
+              // Check if this is GPS location (high accuracy) or IP-based (low accuracy)
+              if (accuracy > 500) { // More than 500m accuracy is likely IP-based
+                console.warn('⚠️ Low accuracy location detected, might be IP-based');
+                if (attempts < maxAttempts) {
+                  console.log('📍 Retrying for better GPS accuracy...');
+                  position = null; // Reset to try again
+                  await new Promise(resolve => setTimeout(resolve, 2000)); // Wait 2 seconds
+                  continue;
+                }
+              } else {
+                console.log('✅ High accuracy GPS location obtained!');
+              }
+            } catch (attemptError) {
+              console.error(`📍 GPS attempt ${attempts} failed:`, attemptError);
+              if (attempts < maxAttempts) {
+                await new Promise(resolve => setTimeout(resolve, 3000)); // Wait 3 seconds
+              }
+            }
+          }
+          
+          if (position) {
+            const location = {
+              lat: position.coords.latitude,
+              lng: position.coords.longitude
+            };
+            console.log('📍 Final GPS location:', {
+              lat: location.lat,
+              lng: location.lng,
+              accuracy: position.coords.accuracy
+            });
+            locationData = location;
+            errorMessage = null;
+          } else {
+            throw new Error('Failed to get GPS location after multiple attempts');
+          }
+          
+        } catch (error) {
+          console.error('📍 GPS location error:', error);
+          locationData = null;
+          errorMessage = error instanceof Error ? error.message : 'GPS location request failed';
+        }
       }
 
+      // Prepare the request data
+      const requestData = {
+        permission_granted: granted,
+        user_location: locationData,
+        destination: destination,
+        error_message: errorMessage,
+        conversation_id: this.conversationId
+      };
+      
+      console.log('📍 Sending location data to backend:', requestData);
+      
       // Send the response back to the backend
       const response = await fetch('/api/v1/handle-location-permission', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          permission_granted: granted,
-          user_location: locationData,
-          destination: destination,
-          error_message: errorMessage,
-          conversation_id: this.conversationId
-        })
+        body: JSON.stringify(requestData)
       });
 
       if (!response.ok) {

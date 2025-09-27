@@ -61,3 +61,4 @@ class AIRouterTextProcessingNode:
                 error_count=state.error_count + 1,
                 error=str(e)
             )
+

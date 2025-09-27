@@ -398,6 +398,12 @@ export class MapController {
       return;
     }
 
+    // If map is initialized for a different container, clean up first
+    if (this.isInitialized && this.container !== container) {
+      console.log('Map was initialized for different container, cleaning up...');
+      this.reset();
+    }
+
     try {
         const loader = new Loader({
           apiKey: this.apiKey,
@@ -664,6 +670,30 @@ export class MapController {
       const result = await this.directionsService.route(request);
       console.log('🗺️ Directions result:', result);
       this.directionsRenderer.setDirections(result);
+      
+      // Center the map on the route
+      if (result.routes && result.routes.length > 0) {
+        const route = result.routes[0];
+        if (route.bounds) {
+          this.map?.fitBounds(route.bounds);
+          console.log('🗺️ Map centered on route bounds');
+        } else if (route.legs && route.legs.length > 0) {
+          // Fallback: center on the middle of the route
+          const firstLeg = route.legs[0];
+          const lastLeg = route.legs[route.legs.length - 1];
+          const startLat = firstLeg.start_location.lat();
+          const startLng = firstLeg.start_location.lng();
+          const endLat = lastLeg.end_location.lat();
+          const endLng = lastLeg.end_location.lng();
+          
+          const centerLat = (startLat + endLat) / 2;
+          const centerLng = (startLng + endLng) / 2;
+          
+          this.map?.setCenter({ lat: centerLat, lng: centerLng });
+          console.log('🗺️ Map centered on route middle point');
+        }
+      }
+      
       console.log('🗺️ Route displayed successfully');
     } catch (error) {
       console.error('❌ Error calculating route:', error);
@@ -996,16 +1026,23 @@ export class MapController {
   }
 
   /**
-   * Destroy the map instance
+   * Reset map state (useful when switching containers)
    */
-  destroy(): void {
+  reset(): void {
     this.clearMarkers();
     this.clearRoute();
     this.map = null;
     this.directionsRenderer = null;
     this.directionsService = null;
-    this.container = null;
     this.isInitialized = false;
+    this.container = null;
+  }
+
+  /**
+   * Destroy the map instance
+   */
+  destroy(): void {
+    this.reset();
   }
 }
 

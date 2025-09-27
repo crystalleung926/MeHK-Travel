@@ -54,17 +54,55 @@ class PlaceData(BaseModel):
     photos: List[str] = []
 
 
+class RouteStep(BaseModel):
+    """Route step information model"""
+    id: str
+    type: str  # walk, bus, train, destination, etc.
+    startTime: str
+    locationName: str
+    durationMinutes: Optional[int] = None
+    status: str = "upcoming"
+    details: Optional[Dict[str, Any]] = None
+
 class RouteData(BaseModel):
-    """Route information model"""
-    route_id: str
-    name: str
+    """Route information model - unified for both traditional routes and recommendations"""
+    # Core identification
+    id: str
+    route_id: Optional[str] = None  # For backward compatibility
+    
+    # Basic info
+    name: Optional[str] = None
     description: Optional[str] = None
-    total_distance: Optional[float] = None
-    total_duration: Optional[int] = None  # in minutes
-    transportation_mode: str  # walking, driving, public_transport
-    waypoints: List[Dict[str, Any]] = []
+    
+    # Timing information
+    departureCountdownMinutes: Optional[int] = None
+    totalTravelTimeMinutes: Optional[int] = None
+    total_duration: Optional[int] = None  # For backward compatibility
+    estimatedArrivalTime: Optional[str] = None
+    
+    # Route details
+    routeSummaryIcons: List[str] = []
+    steps: List[RouteStep] = []
+    
+    # Distance and transportation
+    total_distance: Optional[float] = None  # in km
+    transportation_mode: Optional[str] = None  # For backward compatibility
+    type: Optional[str] = None  # transit, driving, walking, general
+    
+    # Pricing
+    ticketPrice: Optional[Dict[str, Any]] = None
+    
+    # Map data
+    mapData: Optional[Dict[str, Any]] = None
+    waypoints: List[Dict[str, Any]] = []  # For backward compatibility
     polyline: Optional[str] = None
-    map_url: Optional[str] = None
+    
+    # Navigation
+    navigationUrl: Optional[str] = None
+    map_url: Optional[str] = None  # For backward compatibility
+    
+    # Metadata
+    priority: Optional[int] = None
     created_at: Optional[datetime] = None
 
 

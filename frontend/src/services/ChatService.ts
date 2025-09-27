@@ -139,10 +139,12 @@ export class ChatService {
    */
   getToolStatusMessage(toolName: string): string {
     const toolMessages: Record<string, string> = {
-      'search_places_tool': '🔍 Searching for places and attractions...',
+      'search_places_around_location_tool': '🔍 Searching for places and attractions...',
       'control_map_tool': '🗺️ Using control_map_tool...',
       'search_hk_events_tool': '📅 Searching for events...',
       'get_weather_tool': '🌤️ Getting weather information...',
+      'create_multi_day_trip_plan': '🧭 Creating your multi-day trip plan...',
+      'create_itinerary_tool': '🗓️ Building an itinerary...',
       'create_event_tool': '📝 Creating event...',
       'web_search_tool': '🌐 Searching the web...',
       'generate_route_map_tool': '🗺️ Generating route...',

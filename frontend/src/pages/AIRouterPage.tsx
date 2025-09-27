@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { GoogleMap } from '../components/map/GoogleMap';
-import { useMapStore } from '../stores/mapStore';
+import { RouterGoogleMap } from '../components/map/RouterGoogleMap';
+import { useRouterMapStore } from '../stores/routerMapStore';
 import { useAIRouterStore } from '../stores/aiRouterStore';
 import { 
   VoiceRecordingButton, 
@@ -10,7 +10,7 @@ import {
 
 const AIRouterPage: React.FC = () => {
   // Stores
-  const { calculateRoute } = useMapStore();
+  const { calculateRoute } = useRouterMapStore();
   const {
     currentLocation,
     initializeVoiceRecognition,
@@ -54,7 +54,7 @@ const AIRouterPage: React.FC = () => {
     <div className="h-screen w-full relative overflow-hidden">
       {/* Full-screen Map */}
       <div className="absolute inset-0">
-        <GoogleMap
+        <RouterGoogleMap
           className="w-full h-full"
           markers={currentLocation ? [{
             id: 'user_location',
