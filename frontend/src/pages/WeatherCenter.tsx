@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { events } from '../data/events';
 
 // ...existing code...
 
@@ -69,32 +70,12 @@ const WeatherCenter: React.FC = () => {
     }
   ];
 
-  const defaultRainBackupSuggestions: RainBackupSuggestionItem[] = [
-    {
-      title: 'Hong Kong Museum of Art',
-      category: '文化藝術',
-      location: 'Tsim Sha Tsui',
-      icon: '🎨'
-    },
-    {
-      title: 'IFC Mall Shopping',
-      category: '購物',
-      location: 'Central',
-      icon: '🛍️'
-    },
-    {
-      title: 'Café Hopping in Sheung Wan',
-      category: '餐飲',
-      location: 'Sheung Wan',
-      icon: '☕'
-    }
-  ];
 
   // state
   const [currentWeather, setCurrentWeather] = useState<CurrentWeather>(defaultCurrentWeather);
   const [hourlyForecast, setHourlyForecast] = useState<HourlyForecastItem[]>(defaultHourlyForecast);
   const [alerts, setAlerts] = useState<AlertItem[]>(defaultAlerts);
-  const [rainBackupSuggestions, setRainBackupSuggestions] = useState<RainBackupSuggestionItem[]>(defaultRainBackupSuggestions);
+  const [rainBackupSuggestions, setRainBackupSuggestions] = useState<RainBackupSuggestionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [warningSummaries, setWarningSummaries] = useState<Record<number, string>>({});
@@ -105,6 +86,34 @@ const WeatherCenter: React.FC = () => {
   const toOneDecimal = (v: any): number => {
     const n = Number(v);
     return Number.isFinite(n) ? parseFloat(n.toFixed(1)) : 0;
+  };
+
+  // Check if current weather indicates rain
+  const isRaining = (): boolean => {
+    const condition = currentWeather.condition?.toLowerCase() || '';
+    const hasRainKeywords = condition.includes('rain') || 
+                           condition.includes('shower') || 
+                           condition.includes('drizzle') ||
+                           condition.includes('storm') ||
+                           condition.includes('thunder');
+    
+    // Also check if any hourly forecast shows high rain probability
+    const hasHighRainChance = hourlyForecast.some(hour => hour.rain >= 50);
+    
+    return hasRainKeywords || hasHighRainChance;
+  };
+
+  // Get backup suggestions based on weather conditions
+  const getBackupSuggestions = () => {
+    const raining = isRaining();
+    
+    if (raining) {
+      // If raining, suggest indoor events only
+      return events.filter(event => !event.isOutdoor).slice(0, 3);
+    } else {
+      // If not raining, suggest outdoor events
+      return events.filter(event => event.isOutdoor).slice(0, 3);
+    }
   };
 
   // map condition text to an emoji
@@ -302,6 +311,22 @@ const WeatherCenter: React.FC = () => {
           })): []
         );
 
+        // Update backup suggestions based on weather conditions
+        const backupEvents = getBackupSuggestions();
+        const backupSuggestions: RainBackupSuggestionItem[] = backupEvents.map(event => ({
+          title: event.title || event.name || 'Event',
+          category: event.category || 'entertainment',
+          location: event.location,
+          icon: event.category === 'culture' ? '🎭' : 
+                event.category === 'entertainment' ? '🎪' :
+                event.category === 'food' ? '🍽️' :
+                event.category === 'sports' ? '⚽' :
+                event.category === 'music' ? '🎵' :
+                event.category === 'technology' ? '💻' :
+                event.category === 'business' ? '💼' : '🎪'
+        }));
+        setRainBackupSuggestions(backupSuggestions);
+
 
 
       } catch (err: any) {
@@ -494,26 +519,40 @@ const WeatherCenter: React.FC = () => {
         </div>
       </section>
 
-      {/* Rain Backup Suggestions */}
+      {/* Weather-based Backup Suggestions */}
       <section className="glass-card">
         <h2 className="section-title">
-          <span className="icon">🏠</span>
-          雨備建議
+          <span className="icon">{isRaining() ? '🏠' : '🌤️'}</span>
+          {isRaining() ? '雨備建議' : '戶外活動建議'}
         </h2>
         <div className="backup-suggestions">
-          {rainBackupSuggestions.map((suggestion, index) => (
-            <div key={index} className="backup-item">
-              <span className="backup-icon">{suggestion.icon}</span>
+          {rainBackupSuggestions.length > 0 ? (
+            rainBackupSuggestions.map((suggestion, index) => (
+              <div key={index} className="backup-item">
+                <span className="backup-icon">{suggestion.icon}</span>
+                <div className="backup-content">
+                  <h3 className="backup-title">{suggestion.title}</h3>
+                  <p className="backup-category">{suggestion.category}</p>
+                  <p className="backup-location">
+                    <span className="icon">📍</span>
+                    {suggestion.location}
+                  </p>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="backup-item">
+              <span className="backup-icon">🎪</span>
               <div className="backup-content">
-                <h3 className="backup-title">{suggestion.title}</h3>
-                <p className="backup-category">{suggestion.category}</p>
+                <h3 className="backup-title">暫無活動建議</h3>
+                <p className="backup-category">請稍後再試</p>
                 <p className="backup-location">
                   <span className="icon">📍</span>
-                  {suggestion.location}
+                  香港
                 </p>
               </div>
             </div>
-          ))}
+          )}
         </div>
       </section>
     </div>
