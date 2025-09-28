@@ -15,17 +15,18 @@ def get_current_weather():
     try:
         location = request.args.get('location', 'Hong Kong')
         include_warnings = request.args.get('include_warnings', 'true').lower() == 'true'
+        lang = request.args.get('lang', 'en')
         
         current_app.logger.info(f"Getting current weather for {location}, warnings: {include_warnings}")
         
         # Get current weather data
-        current_weather = weather_service.get_current_weather(location)
+        current_weather = weather_service.get_current_weather(location, lang)
         
         if not current_weather:
             # Try to update weather data if not available
             try:
-                weather_service.update_weather_forecasts()
-                current_weather = weather_service.get_current_weather(location)
+                weather_service.update_weather_forecasts(lang=lang)
+                current_weather = weather_service.get_current_weather(location, lang)
             except Exception as e:
                 current_app.logger.warning(f"Failed to update weather data: {e}")
         
@@ -58,6 +59,8 @@ def get_weather_forecast():
     try:
         location = request.args.get('location', 'Hong Kong')
         days = int(request.args.get('days', 9))  # Default to 9 days
+        # Optional language parameter for consistency (not used directly here)
+        lang = request.args.get('lang', 'en')
         
         current_app.logger.info(f"Getting {days}-day weather forecast for {location}")
         
@@ -102,8 +105,9 @@ def get_weather_forecast():
 def get_critical_warnings():
     """Get critical weather warnings (typhoon, black rain, etc.)"""
     try:
+        lang = request.args.get('lang', 'en')
         # Get weather warnings from service
-        warnings_data = weather_service.get_weather_warnings()
+        warnings_data = weather_service.get_weather_warnings(lang=lang)
         
         return FlaskResponse.success(
             data=warnings_data,
@@ -123,11 +127,12 @@ def get_weather_by_date(date_str):
         # Parse date string (expecting YYYY-MM-DD format)
         target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
         location = request.args.get('location', 'Hong Kong')
+        lang = request.args.get('lang', 'en')
         
         current_app.logger.info(f"Getting weather for {target_date} in {location}")
         
         # Get weather for the specific date
-        weather = weather_service.get_weather_for_date(target_date, location)
+        weather = weather_service.get_weather_for_date(target_date, location, lang)
         
         if not weather:
             return FlaskResponse.error("Weather data not available for this date", 404)
@@ -163,9 +168,10 @@ def force_update_weather():
     """Force update all weather data from APIs"""
     try:
         current_app.logger.info("Force updating weather data...")
+        lang = request.args.get('lang', 'en')
         
         # Update current weather
-        current_weather = weather_service.get_current_weather("Hong Kong")
+        current_weather = weather_service.get_current_weather("Hong Kong", lang)
         current_updated = current_weather is not None
         
         # Update forecast data
@@ -173,7 +179,7 @@ def force_update_weather():
         forecast_updated = len(forecast_data) > 0
         
         # Update warnings
-        warnings = weather_service.get_critical_warnings()
+        warnings = weather_service.get_critical_warnings(lang=lang)
         warnings_updated = warnings is not None
         
         return FlaskResponse.success(
@@ -238,3 +244,19 @@ def health_check():
     except Exception as e:
         current_app.logger.error(f"Weather health check error: {e}")
         return FlaskResponse.internal_error(f"Weather service health check failed: {str(e)}")
+
+
+@weather_bp.route('/rainfall-2h', methods=['GET'])
+def get_two_hour_rainfall():
+    """Get best-effort 2-hour rainfall outlook (observations + PSR)."""
+    try:
+        lang = request.args.get('lang', 'en')
+        result = weather_service.get_two_hour_rainfall_forecast(lang=lang)
+        return FlaskResponse.success(
+            data=result,
+            message="2-hour rainfall outlook retrieved successfully"
+        )
+    except Exception as e:
+        current_app.logger.error(f"Get 2-hour rainfall outlook error: {e}")
+        return FlaskResponse.internal_error(f"Failed to get 2-hour rainfall outlook: {str(e)}")
+    

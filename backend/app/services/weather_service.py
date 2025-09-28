@@ -15,7 +15,7 @@ class HongKongWeatherService:
         self.base_url = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php"
     
         
-    def fetch_weather_data(self, data_type: str = "fnd") -> Dict[str, Any]:
+    def fetch_weather_data(self, data_type: str = "fnd", lang:str="en") -> Dict[str, Any]:
         """Fetch weather data from Hong Kong Observatory API
         
         Args:
@@ -28,7 +28,7 @@ class HongKongWeatherService:
                 - swt: Special Weather Tips
         """
         try:
-            url = f"{self.base_url}?dataType={data_type}&lang=en"
+            url = f"{self.base_url}?dataType={data_type}&lang={lang}"
             
             response = requests.get(url, timeout=30)
             response.raise_for_status()
@@ -306,7 +306,7 @@ class HongKongWeatherService:
             logger.error(f"Failed to parse weather data: {e}")
             raise Exception(f"Weather data parsing failed: {str(e)}")
     
-    def update_weather_forecasts(self, force_update: bool = False) -> List[WeatherForecast]:
+    def update_weather_forecasts(self, force_update: bool = False, lang: str = "en") -> List[WeatherForecast]:
         """Fetch and update weather forecasts in database with smart caching"""
         try:
             # Check if we need to fetch new data
@@ -314,7 +314,7 @@ class HongKongWeatherService:
                 return self.get_week_forecast()
             
             # Fetch fresh data from API
-            raw_data = self.fetch_weather_data("fnd")
+            raw_data = self.fetch_weather_data("fnd", lang)
             
             # Parse the data
             forecasts_data = self.parse_weather_data(raw_data)
@@ -361,7 +361,7 @@ class HongKongWeatherService:
         """Get weather forecasts for date range"""
         return self.db.get_weather_forecasts(start_date, end_date, location)
     
-    def get_current_weather(self, location: str = "Hong Kong") -> Optional[WeatherForecast]:
+    def get_current_weather(self, location: str = "Hong Kong", lang: str = "en") -> Optional[WeatherForecast]:
         """Get current weather with smart caching"""
         try:
             # First, try to get recent data from database (within last 30 minutes)
@@ -374,7 +374,7 @@ class HongKongWeatherService:
             # If no recent data, try to fetch from API
             logger.info("Fetching fresh current weather data from API")
             try:
-                raw_data = self.fetch_weather_data("rhrread")
+                raw_data = self.fetch_weather_data("rhrread", lang)
                 
                 # Parse current weather data
                 current_weather = self.parse_current_weather_data(raw_data, location)
@@ -418,13 +418,13 @@ class HongKongWeatherService:
         end_date = today + timedelta(days=8)  # 9 days total (0-8)
         return self.get_weather_forecasts(today, end_date, location)
     
-    def get_weather_for_date(self, target_date: date, location: str = "Hong Kong") -> Optional[WeatherForecast]:
+    def get_weather_for_date(self, target_date: date, location: str = "Hong Kong", lang: str = "en") -> Optional[WeatherForecast]:
         """Get weather for a specific date"""
         try:
             # If it's today, use current weather API
             if target_date == date.today():
                 logger.info(f"Getting current weather for today: {target_date}")
-                current_weather = self.get_current_weather(location)
+                current_weather = self.get_current_weather(location, lang)
                 if current_weather:
                     # Convert WeatherForecast object to dictionary
                     weather_dict = {
@@ -455,7 +455,7 @@ class HongKongWeatherService:
             
             # For future dates, use forecast API
             logger.info(f"Fetching fresh forecast data for {target_date}")
-            raw_data = self.fetch_weather_data("fnd")
+            raw_data = self.fetch_weather_data("fnd", lang)
             
             # Parse forecast data and find the target date
             forecasts = self.parse_weather_data(raw_data)
@@ -484,14 +484,14 @@ class HongKongWeatherService:
             return None
     
     
-    def get_weather_summary(self, location: str = "Hong Kong") -> str:
+    def get_weather_summary(self, location: str = "Hong Kong", lang: str = "en") -> str:
         """Get comprehensive weather summary including 9-day forecast for AI responses"""
-        current_weather = self.get_current_weather(location)
+        current_weather = self.get_current_weather(location, lang)
         
         if not current_weather:
             try:
-                self.update_weather_forecasts()
-                current_weather = self.get_current_weather(location)
+                self.update_weather_forecasts(lang=lang)
+                current_weather = self.get_current_weather(location, lang)
             except Exception as e:
                 logger.warning(f"Failed to fetch weather data: {e}")
         
@@ -547,16 +547,16 @@ class HongKongWeatherService:
             summary += "📅 9-day forecast not available\n"
         
         # Check for critical warnings
-        warnings = self.get_critical_warnings()
+        warnings = self.get_critical_warnings(lang=lang)
         if warnings:
             summary += f"\n⚠️ **CRITICAL ALERTS:** {warnings}"
         
         return summary
     
-    def get_critical_warnings(self) -> str:
+    def get_critical_warnings(self, lang: str = "en") -> str:
         """Get critical weather warnings (typhoon, black rain, etc.)"""
         try:
-            warnings_data = self.fetch_weather_data("warnsum")
+            warnings_data = self.fetch_weather_data("warnsum", lang)
             
             if 'warningSummary' in warnings_data:
                 summary = warnings_data['warningSummary']
@@ -594,14 +594,14 @@ class HongKongWeatherService:
             logger.warning(f"Failed to fetch critical warnings: {e}")
             return ""
     
-    def get_weather_warnings(self) -> Dict[str, Any]:
+    def get_weather_warnings(self, lang: str = "en") -> Dict[str, Any]:
         """Get current weather warnings from Hong Kong Observatory API"""
         try:
             # Fetch warning summary data
-            warnsum_data = self.fetch_weather_data("warnsum")
+            warnsum_data = self.fetch_weather_data("warnsum", lang)
             
             # Fetch detailed warning information
-            warning_data = self.fetch_weather_data("warningInfo")
+            warning_data = self.fetch_weather_data("warningInfo", lang)
             
             # Parse warnings
             warnings = self.parse_weather_warnings(warnsum_data, warning_data)
@@ -617,6 +617,95 @@ class HongKongWeatherService:
                 "error": str(e)
             }
     
+    def get_two_hour_rainfall_forecast(self, lang: str = "en") -> Dict[str, Any]:
+        """Best-effort 2-hour rainfall outlook using available HKO datasets.
+
+        The HKO Weather Information API (weather.php) does not expose a direct
+        "2-hour rainfall forecast" dataset in the documentation
+        (see HKO Open Data API: https://www.hko.gov.hk/en/weatherAPI/doc/files/HKO_Open_Data_API_Documentation.pdf).
+
+        This method returns:
+        - recent_past_hour: latest observed rainfall by station from rhrread
+        - psr_today: Probability of Significant Rain indicator from today's fnd entry
+
+        It does NOT return a numeric 2-hour forecast amount, since that dataset is
+        not available in the documented API. If your deployment has a separate nowcast
+        endpoint, we can wire it in here.
+        """
+        try:
+            # 1) Recent observed rainfall (past hour) from rhrread
+            rhr = self.fetch_weather_data("rhrread", lang)
+            observed_items: List[Dict[str, Any]] = []
+            obs_time: Optional[str] = None
+
+            rainfall_section = rhr.get("rainfall", {}) if isinstance(rhr, dict) else {}
+            if isinstance(rainfall_section, dict):
+                obs_time = rainfall_section.get("recordTime") or rainfall_section.get("record_time")
+                data_list = rainfall_section.get("data") or []
+                if isinstance(data_list, list):
+                    for item in data_list:
+                        try:
+                            station = item.get("place") or item.get("station") or item.get("automaticWeatherStation")
+                            value = item.get("max") or item.get("min") or item.get("value") or item.get("rainfall")
+                            unit = item.get("unit") or "mm"
+                            if value is None:
+                                continue
+                            observed_items.append({
+                                "station": station,
+                                "amount_mm": float(value),
+                                "unit": unit,
+                            })
+                        except Exception:
+                            continue
+
+            # 2) Today's PSR (Probability of Significant Rain) from 9-day forecast
+            psr_today: Optional[str] = None
+            try:
+                fnd = self.fetch_weather_data("fnd", lang)
+                if isinstance(fnd, dict) and isinstance(fnd.get("weatherForecast"), list):
+                    from datetime import date
+                    today_str = date.today().strftime("%Y%m%d")
+                    for d in fnd["weatherForecast"]:
+                        if d.get("forecastDate") == today_str:
+                            psr_today = (d.get("PSR") or "").strip() or None
+                            break
+            except Exception as _:
+                pass
+
+            # Summary
+            amounts = [o["amount_mm"] for o in observed_items if isinstance(o.get("amount_mm"), (int, float))]
+            summary = {
+                "observations_count": len(observed_items),
+                "max_recent_hour_mm": max(amounts) if amounts else 0.0,
+                "avg_recent_hour_mm": (sum(amounts) / len(amounts)) if amounts else 0.0,
+                "observed_record_time": obs_time,
+                "psr_today": psr_today,  # One of: High / Medium High / Medium / Medium Low / Low
+            }
+
+            return {
+                "summary": summary,
+                "recent_past_hour": observed_items,
+                "raw": {
+                    "rhrread": rhr,
+                    "fnd": fnd if 'fnd' in locals() else None,
+                },
+                "note": "Numeric 2-hour rainfall forecast is not available in HKO weather.php. Provided recent hour observations and PSR indicator for today.",
+            }
+        except Exception as e:
+            logger.error(f"Failed to compile 2-hour rainfall outlook: {e}")
+            return {
+                "summary": {
+                    "observations_count": 0,
+                    "max_recent_hour_mm": 0.0,
+                    "avg_recent_hour_mm": 0.0,
+                    "observed_record_time": None,
+                    "psr_today": None,
+                },
+                "recent_past_hour": [],
+                "raw": {},
+                "error": str(e),
+            }
+
     def parse_weather_warnings(self, warnsum_data: Dict[str, Any], warning_data: Dict[str, Any]) -> Dict[str, Any]:
         """Parse weather warnings from API data"""
         try:
@@ -683,7 +772,11 @@ class HongKongWeatherService:
                 "error": str(e)
             }
     
+
     def cleanup_old_data(self, days_to_keep: int = 30):
         """Clean up old weather data"""
         self.db.cleanup_old_data(days_to_keep)
+
+
+
     
