@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { events } from '../data/events';
 
 // ...existing code...
 
@@ -24,6 +25,7 @@ type AlertItem = {
   title: string;
   message: string;
   icon?: string;
+  details?: string[];
 };
 
 type RainBackupSuggestionItem = {
@@ -31,6 +33,12 @@ type RainBackupSuggestionItem = {
   category: string;
   location: string;
   icon?: string;
+};
+
+type StrategyItem = {
+  title: string;
+  description: string;
+  emoji?: string;
 };
 
 const WeatherCenter: React.FC = () => {
@@ -62,38 +70,50 @@ const WeatherCenter: React.FC = () => {
     }
   ];
 
-  const defaultRainBackupSuggestions: RainBackupSuggestionItem[] = [
-    {
-      title: 'Hong Kong Museum of Art',
-      category: '文化藝術',
-      location: 'Tsim Sha Tsui',
-      icon: '🎨'
-    },
-    {
-      title: 'IFC Mall Shopping',
-      category: '購物',
-      location: 'Central',
-      icon: '🛍️'
-    },
-    {
-      title: 'Café Hopping in Sheung Wan',
-      category: '餐飲',
-      location: 'Sheung Wan',
-      icon: '☕'
-    }
-  ];
 
   // state
   const [currentWeather, setCurrentWeather] = useState<CurrentWeather>(defaultCurrentWeather);
   const [hourlyForecast, setHourlyForecast] = useState<HourlyForecastItem[]>(defaultHourlyForecast);
   const [alerts, setAlerts] = useState<AlertItem[]>(defaultAlerts);
-  const [rainBackupSuggestions, setRainBackupSuggestions] = useState<RainBackupSuggestionItem[]>(defaultRainBackupSuggestions);
+  const [rainBackupSuggestions, setRainBackupSuggestions] = useState<RainBackupSuggestionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [warningSummaries, setWarningSummaries] = useState<Record<number, string>>({});
+  const [strategies, setStrategies] = useState<StrategyItem[] | null>(null);
+  const [strategiesLoading, setStrategiesLoading] = useState<boolean>(false);
+  const [strategiesError, setStrategiesError] = useState<string | null>(null);
 
   const toOneDecimal = (v: any): number => {
     const n = Number(v);
     return Number.isFinite(n) ? parseFloat(n.toFixed(1)) : 0;
+  };
+
+  // Check if current weather indicates rain
+  const isRaining = (): boolean => {
+    const condition = currentWeather.condition?.toLowerCase() || '';
+    const hasRainKeywords = condition.includes('rain') || 
+                           condition.includes('shower') || 
+                           condition.includes('drizzle') ||
+                           condition.includes('storm') ||
+                           condition.includes('thunder');
+    
+    // Also check if any hourly forecast shows high rain probability
+    const hasHighRainChance = hourlyForecast.some(hour => hour.rain >= 50);
+    
+    return hasRainKeywords || hasHighRainChance;
+  };
+
+  // Get backup suggestions based on weather conditions
+  const getBackupSuggestions = () => {
+    const raining = isRaining();
+    
+    if (raining) {
+      // If raining, suggest indoor events only
+      return events.filter(event => !event.isOutdoor).slice(0, 3);
+    } else {
+      // If not raining, suggest outdoor events
+      return events.filter(event => event.isOutdoor).slice(0, 3);
+    }
   };
 
   // map condition text to an emoji
@@ -285,10 +305,27 @@ const WeatherCenter: React.FC = () => {
                 type: w.type ?? w.code ?? 'warning',
                 level: codeToLevel(w.code ?? w.type ?? '', w.subtype ?? ''),
                 title: codeToWarningText(w.code, w.name, w.type),
-                message: w.details[2] ?? 'Weather warning',
-                icon: codeToWarningIcon(w.code ?? w.type ?? '', w.subtype ?? '')
+                message: (Array.isArray(w.details) && w.details.length > 0 ? (w.details[2] || w.details[0]) : 'Weather warning'),
+                icon: codeToWarningIcon(w.code ?? w.type ?? '', w.subtype ?? ''),
+                details: Array.isArray(w.details) ? w.details.filter((d: any) => typeof d === 'string' && d.trim().length > 0) : []
           })): []
         );
+
+        // Update backup suggestions based on weather conditions
+        const backupEvents = getBackupSuggestions();
+        const backupSuggestions: RainBackupSuggestionItem[] = backupEvents.map(event => ({
+          title: event.title || event.name || 'Event',
+          category: event.category || 'entertainment',
+          location: event.location,
+          icon: event.category === 'culture' ? '🎭' : 
+                event.category === 'entertainment' ? '🎪' :
+                event.category === 'food' ? '🍽️' :
+                event.category === 'sports' ? '⚽' :
+                event.category === 'music' ? '🎵' :
+                event.category === 'technology' ? '💻' :
+                event.category === 'business' ? '💼' : '🎪'
+        }));
+        setRainBackupSuggestions(backupSuggestions);
 
 
 
@@ -313,6 +350,40 @@ const WeatherCenter: React.FC = () => {
       if (intervalId) clearInterval(intervalId);
     };
   }, []);
+
+  // Fetch cached AI insights (warning summaries + strategies) from backend
+  useEffect(() => {
+    const fetchInsights = async () => {
+      try {
+        setStrategiesLoading(true);
+        setStrategiesError(null);
+        const res = await fetch('/api/v1/weather/insights?lang=tc');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = await res.json();
+        const data = body?.success ? body.data : body;
+        const summaries: string[] = Array.isArray(data?.warning_summaries) ? data.warning_summaries : [];
+        const strat = Array.isArray(data?.strategies) ? data.strategies : [];
+        // map summaries by index
+        const summaryMap: Record<number, string> = {};
+        summaries.forEach((s, idx) => { summaryMap[idx] = s; });
+        setWarningSummaries(summaryMap);
+        setStrategies(strat);
+        console.log('🎯 Strategies:', strat); 
+        console.log('🎯 Warning Summaries:', summaries); 
+      } catch (e: any) {
+        setStrategiesError(e?.message || '無法取得AI策略');
+      } finally {
+        setStrategiesLoading(false);
+      }
+    };
+    if (alerts && alerts.length > 0) {
+      fetchInsights();
+    }
+  }, [alerts]);
+
+  // Removed direct LLM streaming summarize; insights now come from backend cache
+
+  // Removed generateWeatherStrategies - now using cached insights from backend
 
 
   return (
@@ -366,13 +437,15 @@ const WeatherCenter: React.FC = () => {
             天氣警告
           </h2>
           <div className="weather-alerts">
-            {alerts.map((alert, index) => (
+            {alerts.map((alert: AlertItem, index: number) => (
               <div key={index} className={`alert-card ${alert.level}`}>
                 <div className="alert-header">
                   <span className="alert-icon"><img src={alert.icon} alt={alert.title}/></span>
                   <span className="alert-title">{alert.title}</span>
                 </div>
-                <p className="alert-message">{alert.message}</p>
+                <p className="alert-message">
+                  {warningSummaries[index] ?? alert.message}
+                </p>
               </div>
             ))}
           </div>
@@ -413,41 +486,73 @@ const WeatherCenter: React.FC = () => {
           風險策略
         </h2>
         <div className="weather-strategy">
-          <div className="strategy-item">
-            <h3>🌧️ 雨天建議</h3>
-            <p>建議攜帶雨具，選擇有蓋行人通道路線，或考慮室內活動。</p>
-          </div>
-          <div className="strategy-item">
-            <h3>⚡ 雷暴警告</h3>
-            <p>避免戶外活動，如必須外出請遠離高處及空曠地方。</p>
-          </div>
-          <div className="strategy-item">
-            <h3>🌡️ 高溫提醒</h3>
-            <p>注意防曬和補充水分，選擇陰涼處休息。</p>
-          </div>
+          {strategiesLoading && (
+            <div className="strategy-item"><p>AI 正在生成策略…</p></div>
+          )}
+          {strategiesError && (
+            <div className="strategy-item"><p style={{ color: '#dc2626' }}>無法產生風險策略：{strategiesError}</p></div>
+          )}
+          {(!strategiesLoading && !strategiesError && strategies && strategies.length > 0) ? (
+            strategies.slice(0,3).map((s, idx) => (
+              <div key={idx} className="strategy-item">
+                <h3>{s.emoji ? `${s.emoji} ` : ''}{s.title}</h3>
+                <p>{s.description}</p>
+              </div>
+            ))
+          ) : (!strategiesLoading && !strategiesError && (!strategies || strategies.length === 0)) ? (
+            <>
+              {/* <div className="strategy-item">
+                <h3>🌧️ 雨天建議</h3>
+                <p>建議攜帶雨具，選擇有蓋行人通道路線，或考慮室內活動。</p>
+              </div>
+              <div className="strategy-item">
+                <h3>⚡ 雷暴警告</h3>
+                <p>避免戶外活動，如必須外出請遠離高處及空曠地方。</p>
+              </div>
+              <div className="strategy-item">
+                <h3>🌡️ 高溫提醒</h3>
+                <p>注意防曬和補充水分，選擇陰涼處休息。</p>
+              </div> */}
+              <div className="strategy-item"><p>AI 正在生成策略…</p></div>
+            </>
+          ) : null}
         </div>
       </section>
 
-      {/* Rain Backup Suggestions */}
+      {/* Weather-based Backup Suggestions */}
       <section className="glass-card">
         <h2 className="section-title">
-          <span className="icon">🏠</span>
-          雨備建議
+          <span className="icon">{isRaining() ? '🏠' : '🌤️'}</span>
+          {isRaining() ? '雨備建議' : '戶外活動建議'}
         </h2>
         <div className="backup-suggestions">
-          {rainBackupSuggestions.map((suggestion, index) => (
-            <div key={index} className="backup-item">
-              <span className="backup-icon">{suggestion.icon}</span>
+          {rainBackupSuggestions.length > 0 ? (
+            rainBackupSuggestions.map((suggestion, index) => (
+              <div key={index} className="backup-item">
+                <span className="backup-icon">{suggestion.icon}</span>
+                <div className="backup-content">
+                  <h3 className="backup-title">{suggestion.title}</h3>
+                  <p className="backup-category">{suggestion.category}</p>
+                  <p className="backup-location">
+                    <span className="icon">📍</span>
+                    {suggestion.location}
+                  </p>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="backup-item">
+              <span className="backup-icon">🎪</span>
               <div className="backup-content">
-                <h3 className="backup-title">{suggestion.title}</h3>
-                <p className="backup-category">{suggestion.category}</p>
+                <h3 className="backup-title">暫無活動建議</h3>
+                <p className="backup-category">請稍後再試</p>
                 <p className="backup-location">
                   <span className="icon">📍</span>
-                  {suggestion.location}
+                  香港
                 </p>
               </div>
             </div>
-          ))}
+          )}
         </div>
       </section>
     </div>

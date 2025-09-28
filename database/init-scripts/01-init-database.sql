@@ -56,6 +56,36 @@ CREATE TRIGGER update_weather_forecasts_updated_at
     BEFORE UPDATE ON weather.weather_forecasts 
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+-- Create weather AI cache table for storing LLM-generated insights
+CREATE TABLE IF NOT EXISTS weather.weather_ai_cache (
+    id SERIAL PRIMARY KEY,
+    cache_key VARCHAR(128) UNIQUE NOT NULL,
+    location VARCHAR(100) NOT NULL DEFAULT 'Hong Kong',
+    lang VARCHAR(10) NOT NULL DEFAULT 'tc',
+    warning_summaries JSONB NOT NULL DEFAULT '[]'::jsonb,
+    strategies JSONB NOT NULL DEFAULT '[]'::jsonb,
+    source_payload JSONB NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Helper index for cache lookups
+CREATE INDEX IF NOT EXISTS idx_weather_ai_cache_key ON weather.weather_ai_cache(cache_key);
+
+-- Update trigger to maintain updated_at for AI cache
+CREATE OR REPLACE FUNCTION weather.set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_weather_ai_cache_updated_at ON weather.weather_ai_cache;
+CREATE TRIGGER trg_weather_ai_cache_updated_at
+BEFORE UPDATE ON weather.weather_ai_cache
+FOR EACH ROW EXECUTE FUNCTION weather.set_updated_at();
+
 -- Insert sample data only if table is empty (safe for rebuilds)
 INSERT INTO weather.weather_forecasts (
     forecast_date, 
