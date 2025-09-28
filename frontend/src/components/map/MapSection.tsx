@@ -128,6 +128,8 @@ const MapSection: React.FC<MapSectionProps> = ({
     panControl: !isMobile,  // Show pan controls on desktop, hide on mobile
     rotateControl: !isMobile, // Show rotate controls on desktop, hide on mobile
     scaleControl: !isMobile, // Show scale controls on desktop, hide on mobile
+    // Note: These styles will be ignored when using advanced markers with mapId
+    // Map styling should be managed via Google Cloud Console for advanced markers
     styles: [
       {
         featureType: 'poi',

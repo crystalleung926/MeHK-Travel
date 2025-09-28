@@ -24,12 +24,10 @@ const AppBar: React.FC = () => {
     switch (location.pathname) {
       case '/discover':
         return t('navigation.discover');
-      case '/search':
-        return t('navigation.search');
+      case '/events':
+        return t('navigation.events');
       case '/ai-planner':
         return t('navigation.aiPlanner');
-      case '/tickets':
-        return t('navigation.tickets');
       case '/weather':
         return t('navigation.weather');
       case '/itinerary':
@@ -44,8 +42,12 @@ const AppBar: React.FC = () => {
     <div className="bg-white shadow-lg border-b border-pink-200 p-4 z-10">
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 bg-gradient-to-r from-pink-500 to-purple-600 rounded-lg flex items-center justify-center">
-            <span className="text-white font-bold text-lg">AI</span>
+          <div className="w-10 h-10 rounded-lg overflow-hidden">
+            <img 
+              src="/app_icon.png" 
+              alt="MEHK App Icon" 
+              className="w-full h-full object-cover"
+            />
           </div>
           <div>
             <h1 className="text-xl font-bold bg-gradient-to-r from-pink-600 to-purple-600 bg-clip-text text-transparent">

@@ -91,7 +91,7 @@ The translation files are organized hierarchically:
 ```json
 {
   "app": {
-    "title": "AI Mega Travel HK",
+    "title": "MegaAI HK",
     "subtitle": "智能旅遊助手"
   },
   "navigation": {

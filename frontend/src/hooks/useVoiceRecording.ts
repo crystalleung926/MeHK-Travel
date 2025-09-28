@@ -106,7 +106,7 @@ export const useVoiceRecording = (
       // Load voices
       const loadVoices = () => {
         const voices = window.speechSynthesis.getVoices();
-        console.log('🔊 Available voices:', voices.length);
+       
       };
 
       // Voices might not be loaded immediately

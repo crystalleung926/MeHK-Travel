@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { events } from '../data/events';
-
-// ...existing code...
 
 // Types
 type CurrentWeather = {
@@ -17,6 +16,13 @@ type HourlyForecastItem = {
   temp: number;
   rain: number;
   icon?: string;
+};
+
+type WeeklyForecastItem = {
+  day: string;
+  minTemp: number;
+  maxTemp: number;
+  icon: string;
 };
 
 type AlertItem = {
@@ -42,22 +48,33 @@ type StrategyItem = {
 };
 
 const WeatherCenter: React.FC = () => {
+  const { t } = useTranslation();
   
   // default local data (keeps UI working if backend not available)
   const defaultCurrentWeather: CurrentWeather = {
-    temperature: 28,
-    condition: 'Partly Cloudy',
+    temperature: 21,
+    condition: 'Sunny',
     humidity: 75,
     windSpeed: 15,
     uvIndex: 6
   };
 
   const defaultHourlyForecast: HourlyForecastItem[] = [
-    { time: '14:00', temp: 28, rain: 10, icon: '⛅' },
-    { time: '15:00', temp: 29, rain: 20, icon: '🌦️' },
-    { time: '16:00', temp: 27, rain: 60, icon: '🌧️' },
-    { time: '17:00', temp: 26, rain: 40, icon: '🌦️' },
-    { time: '18:00', temp: 25, rain: 15, icon: '⛅' }
+    { time: 'Now', temp: 21, rain: 10, icon: 'sun' },
+    { time: '2PM', temp: 22, rain: 20, icon: 'sun' },
+    { time: '3PM', temp: 21, rain: 30, icon: 'sun-clouds' },
+    { time: '4PM', temp: 21, rain: 40, icon: 'sun-clouds' },
+    { time: '5PM', temp: 19, rain: 60, icon: 'sun-clouds-rain' },
+    { time: '6PM', temp: 19, rain: 50, icon: 'sun-clouds-rain' },
+    { time: '7PM', temp: 18, rain: 40, icon: 'sun-clouds-rain' }
+  ];
+
+  const defaultWeeklyForecast: WeeklyForecastItem[] = [
+    { day: 'Today', minTemp: 16, maxTemp: 22, icon: 'clouds' },
+    { day: 'Friday', minTemp: 12, maxTemp: 19, icon: 'clouds' },
+    { day: 'Saturday', minTemp: 14, maxTemp: 21, icon: 'sun' },
+    { day: 'Sunday', minTemp: 15, maxTemp: 23, icon: 'sun' },
+    { day: 'Monday', minTemp: 15, maxTemp: 25, icon: 'sun' }
   ];
 
   const defaultAlerts: AlertItem[] = [
@@ -74,6 +91,7 @@ const WeatherCenter: React.FC = () => {
   // state
   const [currentWeather, setCurrentWeather] = useState<CurrentWeather>(defaultCurrentWeather);
   const [hourlyForecast, setHourlyForecast] = useState<HourlyForecastItem[]>(defaultHourlyForecast);
+  const [weeklyForecast, setWeeklyForecast] = useState<WeeklyForecastItem[]>(defaultWeeklyForecast);
   const [alerts, setAlerts] = useState<AlertItem[]>(defaultAlerts);
   const [rainBackupSuggestions, setRainBackupSuggestions] = useState<RainBackupSuggestionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -82,11 +100,53 @@ const WeatherCenter: React.FC = () => {
   const [strategies, setStrategies] = useState<StrategyItem[] | null>(null);
   const [strategiesLoading, setStrategiesLoading] = useState<boolean>(false);
   const [strategiesError, setStrategiesError] = useState<string | null>(null);
+  const [isNightMode, setIsNightMode] = useState<boolean>(false);
 
   const toOneDecimal = (v: any): number => {
     const n = Number(v);
     return Number.isFinite(n) ? parseFloat(n.toFixed(1)) : 0;
   };
+
+  // Helper function to get weather icon path
+  const getWeatherIconPath = (iconName: string): string => {
+    // Map weather conditions to available icons
+    const iconMap: Record<string, string> = {
+      'sun': 'sun',
+      'sunny': 'sun',
+      'clear': 'sun',
+      'clouds': 'clouds',
+      'cloudy': 'clouds',
+      'overcast': 'clouds',
+      'sun-clouds': 'sun-clouds',
+      'partly-cloudy': 'sun-clouds',
+      'sun-clouds-rain': 'sun-clouds-rain',
+      'rain': 'sun-clouds-rain',
+      'rainy': 'sun-clouds-rain',
+      'shower': 'sun-clouds-rain',
+      'clouds-snow': 'clouds-snow',
+      'snow': 'clouds-snow',
+      'lightning': 'lightning',
+      'storm': 'lightning'
+    };
+    
+    const mappedIcon = iconMap[iconName.toLowerCase()] || 'sun';
+    return `/src/assets/3d Weather Icons/${mappedIcon}.png`;
+  };
+
+  // Helper function to determine if it's night time
+  const checkNightMode = (): boolean => {
+    const hour = new Date().getHours();
+    return hour < 6 || hour >= 18;
+  };
+
+  // Update night mode based on current time
+  useEffect(() => {
+    setIsNightMode(checkNightMode());
+    const interval = setInterval(() => {
+      setIsNightMode(checkNightMode());
+    }, 60000); // Check every minute
+    return () => clearInterval(interval);
+  }, []);
 
   // Check if current weather indicates rain
   const isRaining = (): boolean => {
@@ -387,60 +447,118 @@ const WeatherCenter: React.FC = () => {
 
 
   return (
-    <div className="page-container">
-      
+    <div className={`weather-page ${isNightMode ? 'night-theme' : 'day-theme'}`}>
       {loading && <div className="loading">載入天氣中…</div>}
       {error && <div className="error">無法取得天氣: {error}</div>}
 
-      {/* Current Weather */}
-      <section className="glass-card">
-        <h2 className="section-title">
-          <span className="icon">🌡️</span>
-          現時天氣
-        </h2>
-        <div className="current-weather">
-          <div className="weather-main">
-            <span className="temperature">{currentWeather.temperature}°C</span>
-            <span className="condition">
-                <span
-                  className="cond-icon"
-                  aria-hidden="true"
-                  style={{ fontSize: '3rem', marginRight: '0.5rem', verticalAlign: 'middle' }}
-                >
-                  {conditionToEmoji(currentWeather.condition)}
-                </span>
-              {/* <span className="cond-text">{currentWeather.condition}</span> */}
-            </span>
+      <div className="weather-content-container">
+        {/* Weather Header */}
+        <div className="weather-header">
+          <div className="location-info">
+            <span className="location-icon">📍</span>
+            <span className="location-name">Hong Kong</span>
           </div>
-          <div className="weather-details">
-            <div className="weather-detail">
-              <span className="icon">💧</span>
-              <span>濕度 {currentWeather.humidity}%</span>
-            </div>
-            <div className="weather-detail">
-              <span className="icon">💨</span>
-              <span>風速 {currentWeather.windSpeed} km/h</span>
-            </div>
-            <div className="weather-detail">
-              <span className="icon">☀️</span>
-              <span>紫外線指數 {currentWeather.uvIndex}</span>
-            </div>
+          <div className="date-info">
+            <span className="current-date">{new Date().toLocaleDateString('en-US', { 
+              weekday: 'short', 
+              month: 'short', 
+              day: 'numeric' 
+            })}</span>
           </div>
         </div>
-      </section>
+
+        {/* Current Weather Section */}
+        <div className="current-weather-section">
+        <div className="temperature-display">
+          <span className="temperature">{currentWeather.temperature}°</span>
+        </div>
+        <div className="weather-icon">
+          <img 
+            src={getWeatherIconPath(currentWeather.condition)} 
+            alt={currentWeather.condition}
+            className="weather-icon-img"
+          />
+        </div>
+        <div className="weather-condition">
+          <span className="condition-text">{currentWeather.condition}</span>
+        </div>
+        
+        {/* Additional Weather Details */}
+        <div className="weather-details-row">
+          <div className="weather-detail-item">
+            <span className="detail-icon">💨</span>
+            <span className="detail-label">{t('weather.windSpeed')}</span>
+            <span className="detail-value">{currentWeather.windSpeed} km/h</span>
+          </div>
+          <div className="weather-detail-item">
+            <span className="detail-icon">☀️</span>
+            <span className="detail-label">{t('weather.uvIndex')}</span>
+            <span className="detail-value">{currentWeather.uvIndex}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Hourly Forecast Section */}
+      <div className="hourly-forecast-section">
+        <h3 className="section-title">{t('weather.hourlyForecast')}</h3>
+        <div className="hourly-forecast-container">
+          {hourlyForecast.map((hour, index) => (
+            <div key={index} className="hour-item">
+              <span className="hour-time">{hour.time}</span>
+              <div className="hour-icon">
+                <img 
+                  src={getWeatherIconPath(hour.icon || 'sunny')} 
+                  alt="weather"
+                  className="hour-icon-img"
+                />
+              </div>
+              <span className="hour-temp">{hour.temp}°</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Weekly Forecast Section */}
+      <div className="weekly-forecast-section">
+        <h3 className="section-title">{t('weather.weeklyForecast')}</h3>
+        <div className="weekly-forecast-container">
+          {weeklyForecast.map((day, index) => (
+            <div key={index} className="day-item">
+              <span className="day-name">{day.day}</span>
+              <div className="day-icon">
+                <img 
+                  src={getWeatherIconPath(day.icon)} 
+                  alt="weather"
+                  className="day-icon-img"
+                />
+              </div>
+              <span className="day-min-temp">{day.minTemp}°</span>
+              <div className="temp-bar">
+                <div 
+                  className="temp-fill" 
+                  style={{ 
+                    width: `${((day.maxTemp - day.minTemp) / 15) * 100}%`,
+                    background: `linear-gradient(to right, #3B82F6, #F59E0B)`
+                  }}
+                ></div>
+              </div>
+              <span className="day-max-temp">{day.maxTemp}°</span>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Weather Alerts */}
       {alerts.length > 0 && (
-        <section className="glass-card">
-          <h2 className="section-title">
-            <span className="icon">⚠️</span>
-            天氣警告
-          </h2>
-          <div className="weather-alerts">
+        <div className="weather-alerts-section">
+          <h3 className="alerts-title">Weather Alerts</h3>
+          <div className="alerts-container">
             {alerts.map((alert: AlertItem, index: number) => (
               <div key={index} className={`alert-card ${alert.level}`}>
                 <div className="alert-header">
-                  <span className="alert-icon"><img src={alert.icon} alt={alert.title}/></span>
+                  <span className="alert-icon">
+                    {alert.icon && <img src={alert.icon} alt={alert.title}/>}
+                  </span>
                   <span className="alert-title">{alert.title}</span>
                 </div>
                 <p className="alert-message">
@@ -449,112 +567,32 @@ const WeatherCenter: React.FC = () => {
               </div>
             ))}
           </div>
-        </section>
+        </div>
       )}
 
-      {/* 2-Hour Nowcast */}
-      <section className="glass-card">
-        <h2 className="section-title">
-          <span className="icon">🕐</span>
-          兩小時預報
-        </h2>
-        <div className="nowcast-container">
-          <div className="hourly-forecast">
-            {hourlyForecast.map((hour, index) => (
-              <div key={index} className="hour-item">
-                <span className="hour-time">{hour.time}</span>
-                <span className="hour-icon">{hour.icon}</span>
-                <span className="hour-temp">{hour.temp}°</span>
-                <div className="rain-bar">
-                  <div 
-                    className="rain-fill" 
-                    style={{ height: `${hour.rain}%` }}
-                  ></div>
-                </div>
-                <span className="rain-percent">{hour.rain}%</span>
-              </div>
-            ))}
-          </div>
-          <p className="nowcast-note">降雨機率以百分比顯示</p>
-        </div>
-      </section>
-
       {/* Weather Strategy */}
-      <section className="glass-card">
-        <h2 className="section-title">
-          <span className="icon">🎯</span>
-          風險策略
-        </h2>
-        <div className="weather-strategy">
-          {strategiesLoading && (
-            <div className="strategy-item"><p>AI 正在生成策略…</p></div>
-          )}
-          {strategiesError && (
-            <div className="strategy-item"><p style={{ color: '#dc2626' }}>無法產生風險策略：{strategiesError}</p></div>
-          )}
-          {(!strategiesLoading && !strategiesError && strategies && strategies.length > 0) ? (
-            strategies.slice(0,3).map((s, idx) => (
-              <div key={idx} className="strategy-item">
-                <h3>{s.emoji ? `${s.emoji} ` : ''}{s.title}</h3>
-                <p>{s.description}</p>
-              </div>
-            ))
-          ) : (!strategiesLoading && !strategiesError && (!strategies || strategies.length === 0)) ? (
-            <>
-              {/* <div className="strategy-item">
-                <h3>🌧️ 雨天建議</h3>
-                <p>建議攜帶雨具，選擇有蓋行人通道路線，或考慮室內活動。</p>
-              </div>
-              <div className="strategy-item">
-                <h3>⚡ 雷暴警告</h3>
-                <p>避免戶外活動，如必須外出請遠離高處及空曠地方。</p>
-              </div>
-              <div className="strategy-item">
-                <h3>🌡️ 高溫提醒</h3>
-                <p>注意防曬和補充水分，選擇陰涼處休息。</p>
-              </div> */}
+      {strategies && strategies.length > 0 && (
+        <div className="weather-strategy-section">
+          <h3 className="section-title">{t('weather.riskStrategy')}</h3>
+          <div className="strategy-container">
+            {strategiesLoading && (
               <div className="strategy-item"><p>AI 正在生成策略…</p></div>
-            </>
-          ) : null}
-        </div>
-      </section>
-
-      {/* Weather-based Backup Suggestions */}
-      <section className="glass-card">
-        <h2 className="section-title">
-          <span className="icon">{isRaining() ? '🏠' : '🌤️'}</span>
-          {isRaining() ? '雨備建議' : '戶外活動建議'}
-        </h2>
-        <div className="backup-suggestions">
-          {rainBackupSuggestions.length > 0 ? (
-            rainBackupSuggestions.map((suggestion, index) => (
-              <div key={index} className="backup-item">
-                <span className="backup-icon">{suggestion.icon}</span>
-                <div className="backup-content">
-                  <h3 className="backup-title">{suggestion.title}</h3>
-                  <p className="backup-category">{suggestion.category}</p>
-                  <p className="backup-location">
-                    <span className="icon">📍</span>
-                    {suggestion.location}
-                  </p>
+            )}
+            {strategiesError && (
+              <div className="strategy-item"><p style={{ color: '#dc2626' }}>無法產生風險策略：{strategiesError}</p></div>
+            )}
+            {(!strategiesLoading && !strategiesError && strategies && strategies.length > 0) && (
+              strategies.slice(0,3).map((s, idx) => (
+                <div key={idx} className="strategy-item">
+                  <h4>{s.emoji ? `${s.emoji} ` : ''}{s.title}</h4>
+                  <p>{s.description}</p>
                 </div>
-              </div>
-            ))
-          ) : (
-            <div className="backup-item">
-              <span className="backup-icon">🎪</span>
-              <div className="backup-content">
-                <h3 className="backup-title">暫無活動建議</h3>
-                <p className="backup-category">請稍後再試</p>
-                <p className="backup-location">
-                  <span className="icon">📍</span>
-                  香港
-                </p>
-              </div>
-            </div>
-          )}
+              ))
+            )}
+          </div>
         </div>
-      </section>
+      )}
+      </div>
     </div>
   );
 };

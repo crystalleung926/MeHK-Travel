@@ -15,17 +15,20 @@ interface RouterMapState {
   
   // Map operations
   setCenterAndZoom: (center: MapCoordinates, zoom: number) => void;
-  addMarker: (markerData: MapMarker) => google.maps.Marker | null;
+  centerToCurrentLocation: () => Promise<void>;
+  addMarker: (markerData: MapMarker) => google.maps.marker.AdvancedMarkerElement | null;
   removeMarker: (markerId: string) => void;
   clearMarkers: () => void;
   updateMarkerIcon: (markerId: string, icon: google.maps.Symbol | string) => void;
   fitBounds: (coordinates: MapCoordinates[]) => void;
-  addPreviewMarker: (position: MapCoordinates, title?: string) => google.maps.Marker | null;
+  addPreviewMarker: (position: MapCoordinates, title?: string) => google.maps.marker.AdvancedMarkerElement | null;
   removePreviewMarker: () => void;
+  triggerResize: () => void;
   
   // Route operations
   calculateRoute: (waypoints: MapCoordinates[]) => Promise<void>;
   clearRoute: () => void;
+  hasActiveRoute: () => boolean;
   calculateRouteForEvents: (events: Array<{ coordinates: MapCoordinates; sequenceNumber: number }>) => Promise<void>;
   calculateRouteWithRainAvoidance: (waypoints: MapCoordinates[]) => Promise<number | void>;
   calculateAccessibleRoute: (waypoints: MapCoordinates[]) => Promise<void>;
@@ -109,6 +112,15 @@ export const useRouterMapStore = create<RouterMapState>((set, get) => ({
       mapController.setCenterAndZoom(center, zoom);
     }
   },
+
+  // Center to current location
+  centerToCurrentLocation: async () => {
+    const { mapController } = get();
+    if (mapController) {
+      return mapController.centerToCurrentLocation();
+    }
+    return Promise.resolve();
+  },
   
   addMarker: (markerData: MapMarker) => {
     const { mapController } = get();
@@ -154,6 +166,14 @@ export const useRouterMapStore = create<RouterMapState>((set, get) => ({
       mapController.removePreviewMarker();
     }
   },
+
+  // Trigger map resize
+  triggerResize: () => {
+    const { mapController } = get();
+    if (mapController) {
+      mapController.triggerResize();
+    }
+  },
   
   // Route operations
   calculateRoute: (waypoints: MapCoordinates[]) => {
@@ -169,6 +189,12 @@ export const useRouterMapStore = create<RouterMapState>((set, get) => ({
     if (mapController) {
       mapController.clearRoute();
     }
+  },
+
+  // Check if there's an active route
+  hasActiveRoute: () => {
+    const { mapController } = get();
+    return mapController ? mapController.hasActiveRoute() : false;
   },
   
   calculateRouteForEvents: (events: Array<{ coordinates: MapCoordinates; sequenceNumber: number }>) => {

@@ -15,12 +15,12 @@ interface PlannerMapState {
   
   // Map operations
   setCenterAndZoom: (center: MapCoordinates, zoom: number) => void;
-  addMarker: (markerData: MapMarker) => google.maps.Marker | null;
+  addMarker: (markerData: MapMarker) => google.maps.marker.AdvancedMarkerElement | null;
   removeMarker: (markerId: string) => void;
   clearMarkers: () => void;
   updateMarkerIcon: (markerId: string, icon: google.maps.Symbol | string) => void;
   fitBounds: (coordinates: MapCoordinates[]) => void;
-  addPreviewMarker: (position: MapCoordinates, title?: string) => google.maps.Marker | null;
+  addPreviewMarker: (position: MapCoordinates, title?: string) => google.maps.marker.AdvancedMarkerElement | null;
   removePreviewMarker: () => void;
   
   // Route operations

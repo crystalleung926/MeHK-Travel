@@ -1,27 +1,51 @@
-import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, X, MessageSquare } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ChevronLeft, ChevronRight, X, MessageSquare, ChevronDown } from 'lucide-react';
 import { useAIRouterStore } from '../../stores/aiRouterStore';
 import RecommendationCards from './RecommendationCards';
+import PlaceCards from './PlaceCards';
+import RouteCards from './RouteCards';
+import LocationRequestCard from './LocationRequestCard.tsx';
 
 interface MessageDrawerProps {
   className?: string;
+  defaultOpen?: boolean;
 }
 
 const MessageDrawer: React.FC<MessageDrawerProps> = ({
-  className = ''
+  className = '',
+  defaultOpen = true
 }) => {
   const {
     transcript,
     isProcessing,
     aiResponse,
-    isRecording
+    isRecording,
+    suggestedPlaces,
+    suggestedRoutes,
+    currentLocation,
+   
   } = useAIRouterStore();
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  
+  // Detect mobile screen size
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768); // md breakpoint
+    };
+    
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
+  
   // Check if there's any content to show
-  const hasContent = transcript || aiResponse || isProcessing;
+  const hasContent = transcript || aiResponse || isProcessing || 
+    (suggestedPlaces && suggestedPlaces.length > 0) || 
+    (suggestedRoutes && suggestedRoutes.length > 0);
   
   // If no content, show quick help cards
   const showQuickHelp = !hasContent && !isRecording;
@@ -30,18 +54,114 @@ const MessageDrawer: React.FC<MessageDrawerProps> = ({
     if (isMinimized) {
       setIsMinimized(false);
       setIsOpen(true);
+    
     } else {
-      setIsOpen(!isOpen);
+      const newOpenState = !isOpen;
+      setIsOpen(newOpenState);
+    
     }
   };
 
   const minimizeDrawer = () => {
     setIsMinimized(true);
     setIsOpen(false);
+   
   };
 
+  // Mobile Bottom Sheet
+  if (isMobile) {
+    return (
+      <>
+        {/* Backdrop */}
+        {isOpen && (
+          <div 
+            className="fixed inset-0 bg-black bg-opacity-50 z-40"
+            onClick={() => setIsOpen(false)}
+          />
+        )}
+        
+        {/* Bottom Sheet */}
+        <div className={`fixed bottom-0 left-0 right-0 z-50 transition-transform duration-300 ${
+          isOpen ? 'translate-y-0' : 'translate-y-full'
+        }`}>
+          <div className="bg-white rounded-t-2xl shadow-2xl max-h-[80vh] overflow-hidden">
+            {/* Handle */}
+            <div className="flex justify-center p-2">
+              <div className="w-12 h-1 bg-gray-300 rounded-full"></div>
+            </div>
+            
+            {/* Header */}
+            <div className="flex justify-between items-center px-4 pb-2 border-b border-gray-200">
+              <h2 className="text-lg font-semibold text-gray-800">AI Router</h2>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+              >
+                <ChevronDown className="w-5 h-5 text-gray-600" />
+              </button>
+            </div>
+
+            {/* Content - Scrollable */}
+            <div className="overflow-y-auto p-4 max-h-[60vh]">
+              {showQuickHelp ? (
+                <div className="space-y-4">
+                  <h3 className="text-lg font-semibold text-gray-800 text-center">
+                    How can I help you today?
+                  </h3>
+                  <RecommendationCards />
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Transcript */}
+                  {transcript && (
+                    <div>
+                      <div className="text-xs font-medium text-gray-500 mb-1">You said:</div>
+                      <div className="text-sm text-gray-800 bg-gray-50 p-3 rounded-lg">
+                        {transcript}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Processing indicator */}
+                  {isProcessing && (
+                    <div className="flex items-center space-x-2 text-pink-600">
+                      <div className="w-4 h-4 border-2 border-pink-600 border-t-transparent rounded-full animate-spin"></div>
+                      <span className="text-sm">Processing your request...</span>
+                    </div>
+                  )}
+                  
+                  {/* AI Response */}
+                  {aiResponse && (
+                    <div>
+                      <div className="text-xs font-medium text-gray-500 mb-1">AI Router:</div>
+                      <div className="text-sm text-gray-800 bg-gradient-to-r from-pink-50 to-purple-50 p-3 rounded-lg break-words overflow-wrap-anywhere">
+                        {aiResponse}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Location Request Card */}
+                  {!currentLocation && (
+                    <LocationRequestCard />
+                  )}
+
+                  {/* Place Cards */}
+                  <PlaceCards places={suggestedPlaces || []} />
+                  
+                  {/* Route Cards */}
+                  <RouteCards routes={suggestedRoutes || []} />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // Desktop Drawer
   return (
-    <div className={`${className} fixed left-0 top-0 h-full z-20 flex`}>
+    <div className={`${className} fixed left-0 top-16 h-[calc(100%-4rem)] z-20 flex`}>
       {/* Left Side Button - Only visible when drawer is closed */}
       {!isOpen && (
         <div className="flex flex-col justify-center">
@@ -105,11 +225,22 @@ const MessageDrawer: React.FC<MessageDrawerProps> = ({
                   {aiResponse && (
                     <div>
                       <div className="text-xs font-medium text-gray-500 mb-1">AI Router:</div>
-                      <div className="text-sm text-gray-800 bg-gradient-to-r from-pink-50 to-purple-50 p-3 rounded-lg">
+                      <div className="text-sm text-gray-800 bg-gradient-to-r from-pink-50 to-purple-50 p-3 rounded-lg break-words overflow-wrap-anywhere">
                         {aiResponse}
                       </div>
                     </div>
                   )}
+
+                  {/* Location Request Card */}
+                  {!currentLocation && (
+                    <LocationRequestCard />
+                  )}
+
+                  {/* Place Cards */}
+                  <PlaceCards places={suggestedPlaces || []} />
+                  
+                  {/* Route Cards */}
+                  <RouteCards routes={suggestedRoutes || []} />
                 </div>
               )}
             </div>

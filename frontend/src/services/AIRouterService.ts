@@ -11,7 +11,7 @@ export interface AIRouterRequest {
 }
 
 export interface AIRouterStreamMessage {
-  type: 'text' | 'complete' | 'tool_status' | 'error';
+  type: 'text' | 'complete' | 'tool_status' | 'status_update' | 'tool' | 'human_intervention' | 'error';
   content?: string;
   response?: string;
   tool_name?: string;
@@ -20,6 +20,7 @@ export interface AIRouterStreamMessage {
   message?: string;
   error?: string;
   metadata?: any;
+  data?: any;
 }
 
 export interface LocationAssistanceRequest {
@@ -141,6 +142,24 @@ export class AIRouterService {
       console.error('AI Router health check error:', error);
       throw error;
     }
+  }
+
+  /**
+   * Convert text to speech via backend and return an audio Blob (MP3)
+   */
+  async textToSpeech(text: string, languageCode: string = 'en-US'): Promise<Blob> {
+    const response = await fetch(`${this.baseUrl}/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, language_code: languageCode })
+    });
+
+    if (!response.ok) {
+      throw new Error(`TTS failed: ${response.status}`);
+    }
+
+    const arrayBuffer = await response.arrayBuffer();
+    return new Blob([arrayBuffer], { type: 'audio/mpeg' });
   }
 
   /**

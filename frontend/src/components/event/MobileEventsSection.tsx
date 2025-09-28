@@ -82,7 +82,7 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
         coordinates: event.coordinates
       };
       // Store both the event and the initial data
-      setEditingEvent({ ...event, initialData });
+      setEditingEvent({ event, initialData });
       setIsEditModalOpen(true);
     }
   };
@@ -92,8 +92,8 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
   };
 
   const handleSaveEdit = (formData: EventFormData) => {
-    if (editingEvent && editingEvent.id) {
-      updatePlannedEvent(editingEvent.id, {
+    if (editingEvent && editingEvent.event && editingEvent.event.id) {
+      updatePlannedEvent(editingEvent.event.id, {
         name: formData.name,
         description: formData.description,
         location: formData.location,
@@ -302,8 +302,8 @@ const MobileEventsSection: React.FC<MobileEventsSectionProps> = ({
           isOpen={isEditModalOpen}
           onClose={handleCloseEditModal}
           onSave={handleSaveEdit}
-          selectedDate={editingEvent.date}
-          existingEvents={getEventsForCurrentDay().filter(e => e.id !== editingEvent.id)}
+          selectedDate={editingEvent.event.date}
+          existingEvents={getEventsForCurrentDay().filter(e => e.id !== editingEvent.event.id)}
           initialEventData={editingEvent.initialData}
         />
       )}

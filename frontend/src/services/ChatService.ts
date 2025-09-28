@@ -45,6 +45,8 @@ export interface ChatState {
 export class ChatService {
   private locationController: LocationController;
   private eventSourceRef: any = null;
+  private mediaRecorder: MediaRecorder | null = null;
+  private recordedChunks: BlobPart[] = [];
 
   constructor() {
     this.locationController = new LocationController();
@@ -108,6 +110,90 @@ export class ChatService {
       console.error('Text processing error:', error);
       throw error;
     }
+  }
+
+  /**
+   * Start recording voice using MediaRecorder (WebM/Opus), returns a stop function that resolves with Blob
+   */
+  startVoiceRecording(): Promise<() => Promise<Blob>> {
+    return new Promise(async (resolve, reject) => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType = 'audio/webm;codecs=opus';
+        const mediaRecorder = new MediaRecorder(stream, { mimeType });
+        this.mediaRecorder = mediaRecorder;
+        this.recordedChunks = [];
+
+        mediaRecorder.ondataavailable = (e: BlobEvent) => {
+          if (e.data && e.data.size > 0) this.recordedChunks.push(e.data);
+        };
+
+        mediaRecorder.start();
+
+        resolve(async () => {
+          return new Promise<Blob>((res) => {
+            mediaRecorder.onstop = () => {
+              const blob = new Blob(this.recordedChunks, { type: 'audio/webm' });
+              // stop tracks
+              stream.getTracks().forEach(t => t.stop());
+              this.mediaRecorder = null;
+              this.recordedChunks = [];
+              res(blob);
+            };
+            mediaRecorder.stop();
+          });
+        });
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  /**
+   * Voice to LLM: record, transcribe via Web Speech API (fallback to STT backend later), then stream chat
+   */
+  async *voiceToLLMStream(
+    userId: string,
+    sessionId: string,
+    conversationId: string | null
+  ): AsyncGenerator<StreamingMessage, void, unknown> {
+    // Use Web Speech API for dictation; fallback to manual record not included here
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      throw new Error('Speech recognition not supported');
+    }
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    const transcript: string = await new Promise((resolve, reject) => {
+      recognition.onresult = (e: any) => {
+        const t = e.results[e.results.length - 1][0].transcript;
+        resolve(t);
+      };
+      recognition.onerror = (e: any) => reject(e.error || 'speech_error');
+      recognition.start();
+    });
+
+    if (!transcript || !transcript.trim()) {
+      throw new Error('Empty transcript');
+    }
+
+    for await (const msg of this.processTextStream(transcript, userId, sessionId, conversationId)) {
+      yield msg;
+    }
+  }
+
+  /**
+   * Voice to endpoint: record audio and POST to a specific backend URL expecting audio upload
+   */
+  async voiceToEndpoint(url: string): Promise<Response> {
+    const stop = await this.startVoiceRecording();
+    const blob = await stop();
+    const form = new FormData();
+    form.append('file', blob, 'recording.webm');
+    return fetch(url, { method: 'POST', body: form });
   }
 
  

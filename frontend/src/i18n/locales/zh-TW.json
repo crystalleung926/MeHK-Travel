@@ -5,6 +5,7 @@
   },
   "navigation": {
     "discover": "探索活動",
+    "events": "活動",
     "search": "搜尋活動", 
     "aiPlanner": "AI 行程規劃",
     "tickets": "票券管理",
@@ -78,6 +79,9 @@
     "title": "天氣中心",
     "currentWeather": "目前天氣",
     "forecast": "天氣預報",
+    "hourlyForecast": "小時預報",
+    "weeklyForecast": "週預報",
+    "riskStrategy": "風險策略",
     "temperature": "溫度",
     "humidity": "濕度",
     "windSpeed": "風速",
@@ -194,5 +198,58 @@
     "addToSchedule": "加入行程",
     "weatherRiskLow": "天氣風險:低",
     "weatherRiskMedium": "天氣風險:中"
+  },
+  "exploration": {
+    "title": "智慧香港，無限探索",
+    "subtitle": "透過AI驅動的探索規劃，發現香港的無限可能",
+    "searchPlaceholder": "搜尋景點、活動、美食...",
+    "searching": "搜尋中...",
+    "search": "搜尋",
+    "searchResults": "搜尋結果",
+    "foundResults": "找到 {{count}} 個結果",
+    "viewDetails": "查看詳情 →",
+    "loadMoreResults": "載入更多結果",
+    "aiSmartAssistant": "AI智能助手",
+    "aiAssistantDescription": "讓AI技術為您的香港之旅提供全面支援",
+    "tryNow": "立即體驗",
+    "popularActivities": "熱門活動",
+    "popularActivitiesDescription": "發現香港最受歡迎的活動和體驗",
+    "viewMoreActivities": "查看更多活動",
+    "startJourney": "開始您的香港探索之旅",
+    "startJourneyDescription": "讓AI助手為您規劃完美行程，發現香港的無限精彩",
+    "startPlanningTrip": "開始規劃行程",
+    "browseAllActivities": "瀏覽所有活動",
+    "features": {
+      "aiTripPlanner": {
+        "title": "AI行程規劃",
+        "description": "根據您的興趣和時間安排，智能規劃您的香港之旅，提供個人化推薦",
+        "features": ["個人化推薦", "時間優化", "路線規劃"]
+      },
+      "aiSmartNavigation": {
+        "title": "AI智能導航",
+        "description": "即時導航助手，提供最優路線和交通建議",
+        "features": ["即時交通", "多種交通方式", "避雨路線"]
+      },
+      "weatherCenter": {
+        "title": "天氣中心",
+        "description": "準確的天氣預報，幫助您有效規劃戶外活動",
+        "features": ["小時預報", "降雨提醒", "出行建議"]
+      }
+    },
+    "quickSearchSuggestions": ["維多利亞港", "太平山頂", "迪士尼樂園", "廟街夜市", "蘭桂坊"],
+    "featuredActivities": [
+      {
+        "title": "維多利亞港夜遊",
+        "category": "文化體驗"
+      },
+      {
+        "title": "山頂纜車",
+        "category": "自然風光"
+      },
+      {
+        "title": "廟街夜市美食",
+        "category": "美食探索"
+      }
+    ]
   }
 }

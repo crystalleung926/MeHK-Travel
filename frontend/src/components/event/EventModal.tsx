@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Calendar, Clock, MapPin, DollarSign, Globe, Image as ImageIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useEventModalStore, type EventFormData } from '../../stores/eventModalStore';
@@ -27,6 +28,7 @@ const EventModal: React.FC<EventModalProps> = ({
   initialEventData
 }) => {
   const { t } = useTranslation();
+  const previousConflictRef = useRef<string | null>(null);
   
   // Get state and actions from store
   const {
@@ -45,10 +47,13 @@ const EventModal: React.FC<EventModalProps> = ({
 
   // Initialize form data when modal opens
   useEffect(() => {
-    if (isOpen && initialEventData) {
-      setFormData(initialEventData);
-    } else if (isOpen) {
-      resetForm();
+    if (isOpen) {
+      previousConflictRef.current = null;
+      if (initialEventData) {
+        setFormData(initialEventData);
+      } else {
+        resetForm();
+      }
     }
   }, [isOpen, initialEventData, setFormData, resetForm]);
 
@@ -56,11 +61,12 @@ const EventModal: React.FC<EventModalProps> = ({
   useEffect(() => {
     if (formData.startTime && formData.endTime) {
       const conflict = checkTimeConflict(formData.startTime, formData.endTime, existingEvents);
-      if (conflict !== timeConflict) {
+      if (conflict !== previousConflictRef.current) {
+        previousConflictRef.current = conflict;
         setTimeConflict(conflict);
       }
     }
-  }, [formData.startTime, formData.endTime, existingEvents, checkTimeConflict, timeConflict]);
+  }, [formData.startTime, formData.endTime, existingEvents, checkTimeConflict, setTimeConflict]);
 
   const handleInputChange = (field: keyof EventFormData, value: string | boolean) => {
     updateFormField(field, value);
@@ -78,11 +84,12 @@ const EventModal: React.FC<EventModalProps> = ({
     onClose();
     clearErrors();
     clearTimeConflict();
+    previousConflictRef.current = null;
   };
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div 
       className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 animate-in fade-in duration-300"
       onClick={handleClose}
@@ -414,7 +421,8 @@ const EventModal: React.FC<EventModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

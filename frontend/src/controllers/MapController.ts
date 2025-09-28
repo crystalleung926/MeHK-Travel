@@ -25,6 +25,10 @@ export interface MapControllerOptions {
   streetViewControl?: boolean;
   fullscreenControl?: boolean;
   zoomControl?: boolean;
+  /**
+   * @deprecated When using advanced markers (with mapId), styles must be managed via Google Cloud Console.
+   * This property is ignored when mapId is present.
+   */
   styles?: google.maps.MapTypeStyle[];
 }
 
@@ -75,7 +79,7 @@ export interface LuggageStorage {
 
 export class MapController {
   private map: google.maps.Map | null = null;
-  private markers: google.maps.Marker[] = [];
+  private markers: google.maps.marker.AdvancedMarkerElement[] = [];
   private infoWindows: google.maps.InfoWindow[] = [];
   private directionsRenderer: google.maps.DirectionsRenderer | null = null;
   private directionsService: google.maps.DirectionsService | null = null;
@@ -408,21 +412,30 @@ export class MapController {
         const loader = new Loader({
           apiKey: this.apiKey,
           version: 'weekly',
-          libraries: ['places', 'geometry']
+          libraries: ['places', 'geometry', 'marker']
         });
 
       const google = await loader.load();
       
-      this.map = new google.maps.Map(container, {
+      // When using mapId, styles cannot be set directly - they must be managed via Google Cloud Console
+      const mapOptions: google.maps.MapOptions = {
         center: options.center,
         zoom: options.zoom,
+        mapId: 'DEMO_MAP_ID', // Required for advanced markers
         mapTypeId: options.mapTypeId || google.maps.MapTypeId.ROADMAP,
         mapTypeControl: options.mapTypeControl ?? false,
         streetViewControl: options.streetViewControl ?? false,
         fullscreenControl: options.fullscreenControl ?? false,
-        zoomControl: options.zoomControl ?? true,
-        styles: options.styles || []
-        });
+        zoomControl: options.zoomControl ?? true
+      };
+      
+      // Only add styles if no mapId is specified (for backward compatibility)
+      // Note: With advanced markers, styles should be managed via Google Cloud Console
+      if (!mapOptions.mapId && options.styles) {
+        mapOptions.styles = options.styles;
+      }
+      
+      this.map = new google.maps.Map(container, mapOptions);
 
         // Initialize directions service
         this.directionsService = new google.maps.DirectionsService();
@@ -481,7 +494,7 @@ export class MapController {
   /**
    * Add a marker to the map
    */
-  addMarker(markerData: MapMarker): google.maps.Marker | null {
+  addMarker(markerData: MapMarker): google.maps.marker.AdvancedMarkerElement | null {
     if (!this.isMapInitialized()) {
       console.warn('Map is not initialized');
       return null;
@@ -495,24 +508,34 @@ export class MapController {
       return null;
     }
 
-    const marker = new google.maps.Marker({
+    // Create content for advanced marker
+    let content: HTMLElement | google.maps.marker.PinElement;
+    
+    if (typeof markerData.icon === 'string' && markerData.icon.startsWith('http')) {
+      // Use image icon
+      const img = document.createElement('img');
+      img.src = markerData.icon;
+      img.width = 32;
+      img.height = 32;
+      img.style.borderRadius = '50%';
+      content = img;
+    } else {
+      // Use PinElement for default styling
+      const pinElement = new google.maps.marker.PinElement({
+        background: '#EF4444',
+        borderColor: 'white',
+        glyphColor: 'white',
+        glyph: markerData.label || '',
+        scale: 1.2
+      });
+      content = pinElement.element;
+    }
+
+    const marker = new google.maps.marker.AdvancedMarkerElement({
       position: { lat, lng },
       map: this.map!,
       title: markerData.title,
-      label: markerData.label ? {
-        text: markerData.label,
-        color: 'white',
-        fontWeight: 'bold',
-        fontSize: '12px'
-      } : undefined,
-      icon: markerData.icon || {
-        path: google.maps.SymbolPath.CIRCLE,
-        scale: 20,
-        fillColor: '#EF4444',
-        fillOpacity: 1,
-        strokeColor: 'white',
-        strokeWeight: 2
-      }
+      content: content
     });
 
     // Add click listener if provided
@@ -529,7 +552,10 @@ export class MapController {
       marker.addListener('click', () => {
         // Close all other info windows
         this.infoWindows.forEach(iw => iw.close());
-        infoWindow.open(this.map!, marker);
+        infoWindow.open({
+          map: this.map!,
+          anchor: marker
+        });
       });
 
       this.infoWindows.push(infoWindow);
@@ -544,14 +570,11 @@ export class MapController {
    */
   removeMarker(markerId: string): void {
     const markerIndex = this.markers.findIndex(marker => {
-      const title = marker.getTitle();
-      const label = marker.getLabel();
-      const labelText = typeof label === 'string' ? label : label?.text;
-      return title === markerId || labelText === markerId;
+      return marker.title === markerId;
     });
     
     if (markerIndex !== -1) {
-      this.markers[markerIndex].setMap(null);
+      this.markers[markerIndex].map = null;
       this.markers.splice(markerIndex, 1);
     }
   }
@@ -560,7 +583,7 @@ export class MapController {
    * Clear all markers
    */
   clearMarkers(): void {
-    this.markers.forEach(marker => marker.setMap(null));
+    this.markers.forEach(marker => marker.map = null);
     this.markers = [];
     this.infoWindows.forEach(infoWindow => infoWindow.close());
     this.infoWindows = [];
@@ -570,15 +593,30 @@ export class MapController {
    * Update marker icon
    */
   updateMarkerIcon(markerId: string, icon: google.maps.Symbol | string): void {
-    const marker = this.markers.find(m => {
-      const title = m.getTitle();
-      const label = m.getLabel();
-      const labelText = typeof label === 'string' ? label : label?.text;
-      return title === markerId || labelText === markerId;
-    });
+    const marker = this.markers.find(m => m.title === markerId);
     
     if (marker) {
-      marker.setIcon(icon);
+      // For advanced markers, we need to update the content
+      let content: HTMLElement | google.maps.marker.PinElement;
+      
+      if (typeof icon === 'string' && icon.startsWith('http')) {
+        const img = document.createElement('img');
+        img.src = icon;
+        img.width = 32;
+        img.height = 32;
+        img.style.borderRadius = '50%';
+        content = img;
+      } else {
+        const pinElement = new google.maps.marker.PinElement({
+          background: '#EF4444',
+          borderColor: 'white',
+          glyphColor: 'white',
+          scale: 1.2
+        });
+        content = pinElement.element;
+      }
+      
+      marker.content = content;
     }
   }
 
@@ -592,7 +630,7 @@ export class MapController {
   /**
    * Get all markers
    */
-  getMarkers(): google.maps.Marker[] {
+  getMarkers(): google.maps.marker.AdvancedMarkerElement[] {
     return [...this.markers];
   }
 
@@ -615,19 +653,12 @@ export class MapController {
   /**
    * Add a temporary marker for preview (e.g., on hover)
    */
-  addPreviewMarker(position: MapCoordinates, title: string = 'Preview'): google.maps.Marker | null {
+  addPreviewMarker(position: MapCoordinates, title: string = 'Preview'): google.maps.marker.AdvancedMarkerElement | null {
     return this.addMarker({
       id: 'preview',
       position,
       title,
-      icon: {
-        path: google.maps.SymbolPath.CIRCLE,
-        scale: 15,
-        fillColor: '#3B82F6',
-        fillOpacity: 0.8,
-        strokeColor: 'white',
-        strokeWeight: 2
-      }
+      label: 'P' // Preview marker label
     });
   }
 
@@ -706,6 +737,75 @@ export class MapController {
   clearRoute(): void {
     if (this.directionsRenderer) {
       this.directionsRenderer.setDirections(null);
+    }
+  }
+
+  /**
+   * Check if there's an active route being displayed
+   */
+  hasActiveRoute(): boolean {
+    if (!this.directionsRenderer) {
+      return false;
+    }
+    
+    // Check if directions are set
+    const directions = this.directionsRenderer.getDirections();
+    return directions !== null && directions !== undefined;
+  }
+
+  /**
+   * Get the Google Maps instance
+   */
+  getMap(): google.maps.Map | null {
+    return this.map;
+  }
+
+  /**
+   * Trigger map resize to fix display issues after tab visibility changes
+   */
+  triggerResize(): void {
+    if (this.map) {
+      google.maps.event.trigger(this.map, 'resize');
+      console.log('🗺️ Map resize triggered');
+    }
+  }
+
+  /**
+   * Center map to current user location
+   */
+  async centerToCurrentLocation(): Promise<void> {
+    if (!this.map) {
+      console.warn('🗺️ Map not initialized');
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      console.warn('🗺️ Geolocation not supported');
+      return;
+    }
+
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 60000
+        });
+      });
+
+      const currentLocation = {
+        lat: position.coords.latitude,
+        lng: position.coords.longitude
+      };
+
+      // Center the map to current location with appropriate zoom
+      this.map.setCenter(currentLocation);
+      this.map.setZoom(17); // Good zoom level for current location
+
+      console.log('🗺️ Map centered to current location:', currentLocation);
+    } catch (error) {
+      console.error('🗺️ Error getting current location:', error);
+      throw error;
     }
   }
 

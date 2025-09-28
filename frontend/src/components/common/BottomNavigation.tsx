@@ -7,10 +7,9 @@ const BottomNavigation: React.FC = () => {
   const { t } = useTranslation();
 
   const navItems = [
-    { path: '/discover', icon: '🎭', label: t('navigation.bottomNav.discover') },
+    { path: '/discover', icon: '🌟', label: t('navigation.bottomNav.discover') },
     { path: '/ai-router', icon: '🗺️', label: t('navigation.bottomNav.aiRouter') },
     { path: '/ai-planner', icon: '🤖', label: t('navigation.bottomNav.aiPlanner') },
-    { path: '/search', icon: '🔍', label: t('navigation.bottomNav.search') },
     { path: '/weather', icon: '⛅', label: t('navigation.bottomNav.weather') }
   ];
 

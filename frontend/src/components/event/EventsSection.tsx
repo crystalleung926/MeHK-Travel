@@ -247,14 +247,14 @@ const EventsSection: React.FC<EventsSectionProps> = ({
         coordinates: event.coordinates
       };
       
-      setEditingEvent({ ...event, initialData });
+      setEditingEvent({ event, initialData });
       setIsEditModalOpen(true);
     }
   };
 
   const handleSaveEdit = (formData: EventFormData) => {
-    if (editingEvent && editingEvent.id) {
-      updatePlannedEvent(editingEvent.id, {
+    if (editingEvent && editingEvent.event && editingEvent.event.id) {
+      updatePlannedEvent(editingEvent.event.id, {
         name: formData.name,
         description: formData.description,
         location: formData.location,
@@ -392,8 +392,8 @@ const EventsSection: React.FC<EventsSectionProps> = ({
           isOpen={isEditModalOpen}
           onClose={handleCloseEditModal}
           onSave={handleSaveEdit}
-          selectedDate={editingEvent.date}
-          existingEvents={getEventsForCurrentDay().filter((e: PlannedEvent) => e.id !== editingEvent.id)}
+          selectedDate={editingEvent.event.date}
+          existingEvents={getEventsForCurrentDay().filter((e: PlannedEvent) => e.id !== editingEvent.event.id)}
           initialEventData={editingEvent.initialData}
         />
       )}

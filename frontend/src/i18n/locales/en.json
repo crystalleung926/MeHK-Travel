@@ -5,6 +5,7 @@
   },
   "navigation": {
     "discover": "Discover Events",
+    "events": "Events",
     "search": "Search Events", 
     "aiPlanner": "AI Trip Planner",
     "tickets": "Ticket Management",
@@ -78,6 +79,9 @@
     "title": "Weather Center",
     "currentWeather": "Current Weather",
     "forecast": "Weather Forecast",
+    "hourlyForecast": "Hourly Forecast",
+    "weeklyForecast": "Weekly Forecast",
+    "riskStrategy": "Risk Strategy",
     "temperature": "Temperature",
     "humidity": "Humidity",
     "windSpeed": "Wind Speed",
@@ -194,5 +198,58 @@
     "addToSchedule": "Add to Schedule",
     "weatherRiskLow": "Weather Risk: Low",
     "weatherRiskMedium": "Weather Risk: Medium"
+  },
+  "exploration": {
+    "title": "Smart Hong Kong, Infinite Exploration",
+    "subtitle": "Discover Hong Kong's infinite possibilities with AI-powered exploration planning",
+    "searchPlaceholder": "Search attractions, activities, food...",
+    "searching": "Searching...",
+    "search": "Search",
+    "searchResults": "Search Results",
+    "foundResults": "Found {{count}} results",
+    "viewDetails": "View Details →",
+    "loadMoreResults": "Load More Results",
+    "aiSmartAssistant": "AI Smart Assistant",
+    "aiAssistantDescription": "Let AI technology provide comprehensive support for your Hong Kong journey",
+    "tryNow": "Try Now",
+    "popularActivities": "Popular Activities",
+    "popularActivitiesDescription": "Discover Hong Kong's most popular activities and experiences",
+    "viewMoreActivities": "View More Activities",
+    "startJourney": "Start Your Hong Kong Exploration Journey",
+    "startJourneyDescription": "Let AI assistants plan the perfect itinerary and discover Hong Kong's infinite wonders",
+    "startPlanningTrip": "Start Planning Trip",
+    "browseAllActivities": "Browse All Activities",
+    "features": {
+      "aiTripPlanner": {
+        "title": "AI Trip Planner",
+        "description": "Intelligently plan your Hong Kong journey with personalized recommendations based on your interests and schedule",
+        "features": ["Personalized recommendations", "Time optimization", "Route planning"]
+      },
+      "aiSmartNavigation": {
+        "title": "AI Smart Navigation",
+        "description": "Real-time navigation assistant providing optimal routes and transportation suggestions",
+        "features": ["Real-time traffic", "Multiple transport modes", "Rain avoidance routes"]
+      },
+      "weatherCenter": {
+        "title": "Weather Center",
+        "description": "Accurate weather forecasts to help you plan outdoor activities effectively",
+        "features": ["Hourly forecasts", "Rain alerts", "Travel recommendations"]
+      }
+    },
+    "quickSearchSuggestions": ["Victoria Harbour", "The Peak", "Disneyland", "Temple Street Night Market", "Lan Kwai Fong"],
+    "featuredActivities": [
+      {
+        "title": "Victoria Harbour Night Cruise",
+        "category": "Cultural Experience"
+      },
+      {
+        "title": "Peak Tram Ride",
+        "category": "Nature & Scenery"
+      },
+      {
+        "title": "Temple Street Night Market Food",
+        "category": "Food Exploration"
+      }
+    ]
   }
 }

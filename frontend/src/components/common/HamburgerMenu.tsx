@@ -10,7 +10,6 @@ const HamburgerMenu: React.FC = () => {
     { path: '/discover', icon: '🎭', label: '探索' },
     { path: '/ai-router', icon: '🗺️', label: 'AI 導航' },
     { path: '/ai-planner', icon: '🤖', label: 'AI 行程' },
-    { path: '/search', icon: '🔍', label: '搜尋' },
     { path: '/weather', icon: '⛅', label: '天氣' }
   ];
 

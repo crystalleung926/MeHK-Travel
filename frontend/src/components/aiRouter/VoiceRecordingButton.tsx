@@ -1,6 +1,8 @@
 import React from 'react';
 import { Mic, MicOff } from 'lucide-react';
 import { useAIRouterStore } from '../../stores/aiRouterStore';
+import { usePermissionsStore } from '../../stores/permissionsStore';
+import { checkPermissionStatus } from '../../utils/permissionUtils';
 
 interface VoiceRecordingButtonProps {
   className?: string;
@@ -18,13 +20,24 @@ const VoiceRecordingButton: React.FC<VoiceRecordingButtonProps> = ({
     startRecording,
     stopRecording
   } = useAIRouterStore();
+  const { openDialog } = usePermissionsStore();
 
-  const handleClick = () => {
+  const handleClick = async () => {
     if (isRecording) {
       stopRecording();
-    } else {
-      startRecording();
+      return;
     }
+    // Check mic permission before starting
+    const status = await checkPermissionStatus('microphone');
+    if (status.state === 'denied') {
+      openDialog('microphone', { pending: 'start_voice', title: 'Microphone permission is required' });
+      return;
+    }
+    if (status.state === 'prompt' || status.state === 'unsupported') {
+      openDialog('microphone', { pending: 'start_voice', title: 'Enable microphone for voice commands' });
+      return;
+    }
+    startRecording();
   };
 
   if (!isVoiceSupported) {
