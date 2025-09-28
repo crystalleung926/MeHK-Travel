@@ -81,6 +81,13 @@ def search_places_nearby(center_location: str, search_type: str = "attractions")
                 f"shops around {center_location} Hong Kong",
                 f"markets near {center_location} Hong Kong"
             ]
+        elif search_type == "toilet" or search_type == "bathroom":
+            search_queries = [
+                f"public toilet near {center_location} Hong Kong",
+                f"bathroom near {center_location} Hong Kong",
+                f"restroom near {center_location} Hong Kong",
+                f"public washroom near {center_location} Hong Kong"
+            ]
         else:
             search_queries = [
                 f"places near {center_location} Hong Kong",
@@ -164,7 +171,7 @@ def convert_web_result_to_place(web_result: Dict[str, Any], center_coords: Optio
             "address": web_result.get("address", ""),
             "category": category,
             "rating": rating,
-            "website": web_result.get("url", ""),
+            "website": "",  # No website links for real-time navigation
             "phone": web_result.get("phone", ""),
             "tags": extract_tags_from_description(web_result.get("description", "")),
             "priceLevel": determine_price_level(web_result.get("description", ""))
@@ -260,17 +267,18 @@ def determine_price_level(description: str) -> str:
 
 @tool
 def search_places_around_location_tool(
-    location: str,
+    location: str = "current location",
     search_type: str = "attractions",
     radius_km: float = 2.0
 ) -> str:
     """
-    Search for places and attractions around a specific location using web search.
-    Perfect for queries like "what can I do around Tai Po Market" or "restaurants near Central".
+    SECONDARY TOOL for tourist attractions and sightseeing spots using web search.
+    Only use this for tourist attractions, museums, temples, heritage sites, and sightseeing.
+    DO NOT use for restaurants, shops, toilets, or any commercial facilities - use search_nearby_facilities_tool instead.
     
     Args:
-        location: The location to search around (e.g., "Tai Po Market", "Central", "Tsim Sha Tsui")
-        search_type: Type of places to search for ("attractions", "restaurants", "shopping", "things_to_do")
+        location: The location to search around. Use "current location" unless user specifies otherwise (e.g., "Tai Po Market", "Central", "Tsim Sha Tsui")
+        search_type: Type of places to search for ("attractions", "things_to_do", "museums", "temples") - NOT for commercial facilities
         radius_km: Search radius in kilometers (default: 2.0)
     
     Returns:

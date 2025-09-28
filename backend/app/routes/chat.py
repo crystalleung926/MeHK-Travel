@@ -68,7 +68,7 @@ def stream_text_llm():
         def generate():
             """Generator function for streaming LLM response"""
             try:
-                for chunk in voice_controller.process_text_input_stream(text, session_id, user_id):
+                for chunk in voice_controller.process_text_input_stream(text, session_id, user_id, workflow_type="planner"):
                     # Simple text streaming - no JSON wrapping needed
                     # Format as Server-Sent Event
                     yield f"data: {json.dumps(chunk)}\n\n"    

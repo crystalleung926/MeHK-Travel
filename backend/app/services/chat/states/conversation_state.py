@@ -42,6 +42,9 @@ class ConversationState(BaseModel):
     human_intervention_required: bool = False
     last_tool_processed: bool = False
     
+    # Workflow type detection
+    workflow_type: Optional[str] = None  # "router" for AI Router, "planner" for AI Planner, None for default
+    
     # Streaming data
     streaming_response: Optional[str] = None
     streaming_chunks: List[Dict[str, Any]] = []

@@ -30,26 +30,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-#   redis:
-#     image: redis:7-alpine
-#     container_name: redis
-#     ports:
-#       - "6379:6379"
-#     volumes:
-#       - redis_data:/data
-#     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
-#     networks:
-#       app_net:
-#         aliases:
-#           - redis
-#     logging:
-#       driver: "json-file"
-#       options:
-#         max-size: "10m"
-#         max-file: "3"
 
-# volumes:
-#   redis_data:
 
 networks:
   hackathon-aws-network:

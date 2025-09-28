@@ -93,11 +93,9 @@ from .generate_route_recommendations_tool import (
 
 # Place search tools (already imported above, removing duplicate)
 
-# Configuration helpers
-from .google_search_config import (
-    GoogleSearchConfig,
-    validate_google_search_setup,
-    get_setup_instructions
+# Google Places API tools
+from .google_places_tool import (
+    search_nearby_facilities_tool
 )
 
 # Export all tools for easy importing
@@ -159,6 +157,9 @@ __all__ = [
     # Route recommendation tools
     "generate_route_recommendations_tool",
     
+    # Google Places API tools
+    "search_nearby_facilities_tool",
+    
     # Configuration helpers
     "GoogleSearchConfig",
     "validate_google_search_setup",
@@ -195,5 +196,6 @@ TOOLS = {
     "geocode_starting_location_tool": geocode_starting_location_tool,
     "handle_direct_location_tool": handle_direct_location_tool,
     "handle_location_with_coordinates_tool": handle_location_with_coordinates_tool,
-    "generate_route_recommendations_tool": generate_route_recommendations_tool
+    "generate_route_recommendations_tool": generate_route_recommendations_tool,
+    "search_nearby_facilities_tool": search_nearby_facilities_tool
 }

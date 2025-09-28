@@ -3,13 +3,11 @@ AI Router Blueprint
 Handles AI-powered navigation and location-based assistance
 """
 
-from flask import Blueprint, request, Response, jsonify
+from flask import Blueprint, request, Response, jsonify, make_response
 import logging
 import json
-from typing import Dict, Any, Optional
 from ..controllers.voice_graph_controller import VoiceGraphController
-from ..models.state_data import StateData
-from ..utils.state_data_parser import StateDataParser
+from ..clients.google_client import GoogleClient
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +30,7 @@ def stream_text_router():
         text = data.get('text', '').strip()
         user_id = data.get('user_id', 'anonymous')
         session_id = data.get('session_id', 'default')
+        user_location = data.get('user_location')
         
         if not text:
             return jsonify({'error': 'Text input is required'}), 400
@@ -45,7 +44,9 @@ def stream_text_router():
                 for chunk in voice_controller.process_text_input_stream(
                     text=text,
                     user_id=user_id,
-                    session_id=session_id
+                    session_id=session_id,
+                    user_location=user_location,
+                    workflow_type="router"  # Use AI Router system message and tools
                 ):
                     yield f"data: {json.dumps(chunk)}\n\n"
                     
@@ -70,6 +71,38 @@ def stream_text_router():
     except Exception as e:
         logger.error(f"AI Router: Error in stream_text_router: {e}")
         return jsonify({'error': f'AI Router failed: {str(e)}'}), 500
+
+@ai_router_bp.route('/tts', methods=['POST'])
+def text_to_speech():
+    """
+    Convert text to speech using Google Cloud Text-to-Speech and return MP3 audio.
+    Body: { "text": string, "language_code": string? }
+    """
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'No JSON data provided'}), 400
+
+        text = (data.get('text') or '').strip()
+        language_code = data.get('language_code') or 'en-US'
+
+        if not text:
+            return jsonify({'error': 'Text input is required'}), 400
+
+        client = GoogleClient()
+        audio_bytes = client.text_to_speech(text=text, language_code=language_code)
+
+        if not audio_bytes:
+            return jsonify({'error': 'Failed to synthesize speech'}), 500
+
+        response = make_response(audio_bytes)
+        response.headers['Content-Type'] = 'audio/mpeg'
+        response.headers['Content-Disposition'] = 'inline; filename="response.mp3"'
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except Exception as e:
+        logging.getLogger(__name__).error(f"AI Router TTS error: {e}")
+        return jsonify({'error': f'Text-to-Speech failed: {str(e)}'}), 500
 
 @ai_router_bp.route('/get-location-assistance', methods=['POST'])
 def get_location_assistance():

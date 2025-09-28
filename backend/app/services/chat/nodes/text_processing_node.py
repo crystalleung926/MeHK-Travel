@@ -1,6 +1,7 @@
 from typing import Dict, Any
 from ..states.conversation_state import ConversationState
 from langchain_core.messages import SystemMessage
+from ...ai_router_system_message import AIRouterSystemMessage
 import logging
 
 logger = logging.getLogger(__name__)
@@ -10,11 +11,11 @@ class TextProcessingNode:
     """Node for processing text input and adding system message"""
     
     def __init__(self):
-        self.system_message = """You are a Hong Kong Travel Guide AI assistant. Help users with:
+        self.ai_planner_system_message = """You are a Hong Kong Travel Guide AI assistant. Help users with:
 
 **EVENTS**:
-- Create events: Use create_event_tool when users provide event details (include directions parameter for transportation info)
-- Search events: Use search_hk_events_tool when users ask about events/activities (limit to 3 results max)
+- Create personal events: Use create_event_tool when users say "I'm going to", "I'm attending", "I have an event", "create an event", or provide their own event details (include directions parameter for transportation info)
+- Search public events: Use search_hk_events_tool ONLY when users ask "what events are happening", "what can I do", "what activities are available", "show me events" (limit to 3 results max)
 - User events: Use get_user_events_list_tool when users ask about their schedule
 
 **PLACES & NAVIGATION**:
@@ -39,6 +40,27 @@ class TextProcessingNode:
   - message_type: "ask_starting_location" → Generate a message asking where to start from
   - message_type: "confirm_current_location" → Generate a message asking to confirm using current location"""
     
+    def _get_system_message(self, workflow_type: str, current_date: str, current_time: str) -> str:
+        """Get the appropriate system message based on workflow type"""
+        if workflow_type == "router":
+            return AIRouterSystemMessage.get_system_message(current_date, current_time)
+        else:
+            # Default AI Planner system message
+            return f"""{self.ai_planner_system_message}
+
+**LANGUAGE INSTRUCTION**:
+- DEFAULT: Always respond in englist unless the user explicitly writes in different language
+- If the user writes in Traditional Chinese, respond in Traditional Chinese (繁體中文)
+- If the user writes in Simplified Chinese, respond in Simplified Chinese (简体中文)
+- Use user language for all event descriptions, place information, weather data, and general responses
+
+**IMPORTANT DATE CONTEXT**:
+- Today's date: {current_date} ({current_date.replace('年', '/').replace('月', '/').replace('日', '')})
+- Current time: {current_time}
+- When searching for events, always use today's date: {current_date.replace('年', '/').replace('月', '/').replace('日', '')}
+- When user asks about today, use {current_date.replace('年', '/').replace('月', '/').replace('日', '')}
+- When user asks about today's activities, search for events on {current_date.replace('年', '/').replace('月', '/').replace('日', '')}"""
+    
     def process(self, state: ConversationState) -> ConversationState:
         """Process text input and add system message using add_messages reducer"""
         logger.info(f"📄 Starting text processing node for session {state.session_id}...")
@@ -55,25 +77,13 @@ class TextProcessingNode:
                 current_date_iso = now.strftime("%Y/%m/%d")
                 current_time = now.strftime("%H:%M")
                 
-                # Add current date context to system message
-                enhanced_system_message = f"""{self.system_message}
-
-**LANGUAGE INSTRUCTION**:
-- DEFAULT: Always respond in englist unless the user explicitly writes in different language
-- If the user writes in Traditional Chinese, respond in Traditional Chinese (繁體中文)
-- If the user writes in Simplified Chinese, respond in Simplified Chinese (简体中文)
-- Use user language for all event descriptions, place information, weather data, and general responses
-
-**IMPORTANT DATE CONTEXT**:
-- Today's date: {current_date} ({current_date_iso})
-- Current time: {current_time}
-- When searching for events, always use today's date: {current_date_iso}
-- When user asks about today, use {current_date_iso}
-- When user asks about today's activities, search for events on {current_date_iso}"""
+                # Get the appropriate system message based on workflow type
+                workflow_type = state.workflow_type or "planner"  # Default to planner if not set
+                enhanced_system_message = self._get_system_message(workflow_type, current_date, current_time)
                 
                 system_msg = SystemMessage(content=enhanced_system_message)
                 messages_to_add.append(system_msg)
-                logger.info(f"📋 Will add system message with current date {current_date_iso} for session {state.session_id}")
+                logger.info(f"📋 Will add {workflow_type} system message with current date {current_date_iso} for session {state.session_id}")
             
             # Add user message if we have user input
             if state.user_input:

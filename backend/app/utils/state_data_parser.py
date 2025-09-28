@@ -1,9 +1,10 @@
 import json
+import ast
 import logging
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 
-from ..models.state_data import StateData, WeatherData, EventData, PlaceData, RouteData, ToolExecutionResult
+from ..models.state_data import StateData, WeatherData, EventData, PlaceData, RouteData, ToolExecutionResult, GooglePlacesResponse, GooglePlaceData
 
 logger = logging.getLogger(__name__)
 
@@ -36,26 +37,27 @@ class StateDataParser:
                 tool_name = tool_result.get("tool_name", "")
                 raw_result = str(tool_result.get("result", ""))
                 
-                # Skip parsing if data already exists in state (to prevent duplicates)
-                if existing_state:
-                    if "event" in tool_name and existing_state.get("events"):
-                        logger.info(f"⚠️ Skipping {tool_name} parsing - events already exist in state")
-                        continue
-                    elif "place" in tool_name and existing_state.get("places"):
-                        logger.info(f"⚠️ Skipping {tool_name} parsing - places already exist in state")
-                        continue
-                    elif "weather" in tool_name and existing_state.get("weather"):
-                        logger.info(f"⚠️ Skipping {tool_name} parsing - weather already exists in state")
-                        continue
-                    elif "route" in tool_name and existing_state.get("routes"):
-                        logger.info(f"⚠️ Skipping {tool_name} parsing - routes already exist in state")
+                # Skip parsing only if we've already processed this exact tool result
+                # (Don't skip just because similar data exists - we want to parse fresh tool results)
+                tool_call_id = tool_result.get("tool_call_id", "")
+                if existing_state and tool_call_id:
+                    # Check if this specific tool call was already processed
+                    existing_tool_results = existing_state.get("tool_results", [])
+                    if any(tr.get("tool_call_id") == tool_call_id for tr in existing_tool_results):
+                        logger.info(f"⚠️ Skipping {tool_name} parsing - tool call {tool_call_id} already processed")
                         continue
                 
                 if "weather" in tool_name:
                     StateDataParser._parse_weather_result(state_data, raw_result)
                 elif "event" in tool_name:
                     StateDataParser._parse_event_result(state_data, raw_result)
-                elif "place" in tool_name:
+                elif "google_places" in tool_name or "search_nearby_facilities" in tool_name:
+                    logger.info(f"🔧 Parsing Google Places result from {tool_name}")
+                    logger.debug(f"Raw result: {raw_result[:200]}...")
+                    StateDataParser._parse_google_places_result(state_data, raw_result)
+                elif "place" in tool_name or "facilities" in tool_name:
+                    logger.info(f"🔧 Parsing place result from {tool_name}")
+                    logger.debug(f"Raw result: {raw_result[:200]}...")
                     StateDataParser._parse_place_result(state_data, raw_result)
                 elif "route" in tool_name:
                     StateDataParser._parse_route_result(state_data, raw_result)
@@ -161,28 +163,173 @@ class StateDataParser:
     def _parse_place_result(state_data: StateData, raw_result: str):
         """Parse place tool result"""
         try:
-            if raw_result.startswith('{'):
-                place_data = json.loads(raw_result)
-                if place_data.get("success", False):
+            logger.info(f"🔧 _parse_place_result called with raw_result length: {len(raw_result)}")
+            # Parse raw_result into a dict (support JSON or Python dict string)
+            place_data = None
+            if isinstance(raw_result, str):
+                try:
+                    place_data = json.loads(raw_result)
+                except Exception:
+                    try:
+                        place_data = ast.literal_eval(raw_result)
+                    except Exception as e:
+                        logger.error(f"❌ Failed to parse place result as JSON or Python dict: {e}")
+                        return
+            elif isinstance(raw_result, dict):
+                place_data = raw_result
+            else:
+                logger.warning("⚠️ Unsupported raw_result type for place parsing")
+                return
+
+            logger.info(f"🔧 Parsed place data, success: {place_data.get('success')}, has keys: {list(place_data.keys())}")
+            if place_data.get("success", False):
+                # Case 1: Standard 'places' array
+                if "places" in place_data:
                     places = place_data.get("places", [])
+                    logger.info(f"🔧 Processing {len(places)} places")
                     for place in places:
+                        # Handle different place data structures
+                        position = place.get("position", {})
+                        latitude = position.get("lat") if position else place.get("latitude")
+                        longitude = position.get("lng") if position else place.get("longitude")
+                        
                         place_obj = PlaceData(
                             name=place.get("name", ""),
                             address=place.get("address", ""),
                             description=place.get("description"),
                             rating=place.get("rating"),
-                            price_level=place.get("price_level"),
-                            place_type=place.get("place_type"),
+                            price_level=place.get("price_level") or place.get("priceLevel"),
+                            place_type=place.get("place_type") or place.get("category"),
                             url=place.get("url"),
                             website=place.get("website"),
-                            latitude=place.get("latitude"),
-                            longitude=place.get("longitude"),
+                            latitude=latitude,
+                            longitude=longitude,
                             opening_hours=place.get("opening_hours"),
                             photos=place.get("photos", [])
                         )
                         state_data.add_place(place_obj)
+                        logger.info(f"✅ Added place: {place_obj.name} at ({latitude}, {longitude})")
+                # Case 2: Facilities object with category arrays (e.g., shelters)
+                elif "facilities" in place_data and isinstance(place_data["facilities"], dict):
+                    total_added = 0
+                    facilities = place_data["facilities"]
+                    for category, items in facilities.items():
+                        if not isinstance(items, list):
+                            continue
+                        for item in items:
+                            position = item.get("position", {})
+                            latitude = position.get("lat") if position else None
+                            longitude = position.get("lng") if position else None
+                            distance = item.get("distance")
+                            item_type = item.get("type") or category
+                            description = None
+                            if distance is not None:
+                                try:
+                                    description = f"Distance: {int(distance)}m"
+                                except Exception:
+                                    description = f"Distance: {distance}m"
+                            place_obj = PlaceData(
+                                name=item.get("name", ""),
+                                address=item.get("address", ""),
+                                description=description,
+                                rating=None,
+                                price_level=None,
+                                place_type=item_type,
+                                url=item.get("url"),
+                                website=item.get("website"),
+                                latitude=latitude,
+                                longitude=longitude,
+                                opening_hours=item.get("opening_hours"),
+                                photos=[]
+                            )
+                            state_data.add_place(place_obj)
+                            total_added += 1
+                    logger.info(f"✅ Added {total_added} facilities as places")
+            
+            logger.info(f"✅ Total places in state_data: {len(state_data.places)}")
         except Exception as e:
             logger.error(f"Error parsing place result: {e}")
+    
+    @staticmethod
+    def _parse_google_places_result(state_data: StateData, raw_result: str):
+        """Parse Google Places tool result"""
+        try:
+            logger.info(f"🔧 _parse_google_places_result called with raw_result length: {len(raw_result)}")
+            
+            # Parse raw_result into a dict (support JSON or Python dict string)
+            places_data = None
+            if isinstance(raw_result, str):
+                try:
+                    places_data = json.loads(raw_result)
+                except Exception:
+                    try:
+                        places_data = ast.literal_eval(raw_result)
+                    except Exception as e:
+                        logger.error(f"❌ Failed to parse Google Places result as JSON or Python dict: {e}")
+                        return
+            elif isinstance(raw_result, dict):
+                places_data = raw_result
+            else:
+                logger.warning("⚠️ Unsupported raw_result type for Google Places parsing")
+                return
+
+            logger.info(f"🔧 Parsed Google Places data, success: {places_data.get('success')}, has keys: {list(places_data.keys())}")
+            
+            if places_data.get("success", False):
+                try:
+                    # Create GooglePlacesResponse object for validation
+                    google_response = GooglePlacesResponse(**places_data)
+                    
+                    logger.info(f"🔧 Processing {len(google_response.places)} Google Places")
+                    
+                    # Convert each Google Place to PlaceData and add to state
+                    for google_place in google_response.places:
+                        try:
+                            place_data = google_place.to_place_data()
+                            state_data.add_place(place_data)
+                            logger.info(f"✅ Added Google Place: {place_data.name} at ({place_data.latitude}, {place_data.longitude})")
+                        except Exception as e:
+                            logger.error(f"❌ Error converting Google Place {google_place.name}: {e}")
+                            continue
+                    
+                except Exception as e:
+                    logger.error(f"❌ Error creating GooglePlacesResponse object: {e}")
+                    # Fallback to manual parsing if Pydantic validation fails
+                    places = places_data.get("places", [])
+                    logger.info(f"🔧 Fallback: Processing {len(places)} places manually")
+                    
+                    for place in places:
+                        try:
+                            # Handle different place data structures from Google Places API
+                            position = place.get("position", {})
+                            latitude = position.get("lat") if position else place.get("latitude")
+                            longitude = position.get("lng") if position else place.get("longitude")
+                            
+                            place_obj = PlaceData(
+                                place_id=place.get("id", ""),
+                                name=place.get("name", ""),
+                                address=place.get("address", ""),
+                                description=place.get("description"),
+                                rating=place.get("rating"),
+                                price_level=str(place.get("priceLevel")) if place.get("priceLevel") is not None else None,
+                                place_type=place.get("category"),
+                                website=place.get("website"),
+                                phone=place.get("phone"),
+                                latitude=latitude,
+                                longitude=longitude,
+                                distance=place.get("distance"),
+                                open_now=place.get("open_now"),
+                                photos=place.get("photos", [])
+                            )
+                            state_data.add_place(place_obj)
+                            logger.info(f"✅ Added Google Place (fallback): {place_obj.name} at ({latitude}, {longitude})")
+                        except Exception as e:
+                            logger.error(f"❌ Error processing place in fallback mode: {e}")
+                            continue
+            
+            logger.info(f"✅ Total places in state_data after Google Places: {len(state_data.places)}")
+        except Exception as e:
+            logger.error(f"Error parsing Google Places result: {e}")
     
     @staticmethod
     def _parse_route_result(state_data: StateData, raw_result: str):

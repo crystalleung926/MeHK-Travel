@@ -21,7 +21,7 @@ def get_weather_tool(location: str, target_date: Optional[str] = None) -> str:
     logger.info(f"🔧 Executing get_weather_tool with location: {location}, date: {target_date}")
     
     try:
-        from ...services.weather_service import HongKongWeatherService
+        from ...weather_service import HongKongWeatherService
         weather_service = HongKongWeatherService()
         result = weather_service.get_weather_summary(location)
         logger.info(f"✅ get_weather_tool completed successfully. Result length: {len(result)} characters")

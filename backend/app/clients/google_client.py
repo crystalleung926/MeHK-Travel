@@ -42,7 +42,7 @@ class GoogleClient:
         # Google Cloud Speech-to-Text v1 API is the primary and only method
         
         # Supported language codes including auto detection
-        self.supported_languages = ["yue-Hant-HK", "zh-CN", "zh-TW", "en-US", "auto"]
+        self.supported_languages = ["yue-HK", "zh-CN", "zh-TW", "en-US", "auto"]
     
     
     def detect_audio_format(self, audio_data: bytes) -> str:
@@ -104,7 +104,7 @@ class GoogleClient:
 
         Args:
             audio_data: Raw audio data bytes
-            language: Language code ("yue-Hant-HK", "zh-CN", "zh-TW", "en-US", "auto")
+            language: Language code ("yue-HK", "zh-CN", "zh-TW", "en-US", "auto")
 
         Returns:
             Dictionary with transcribed text and language
@@ -185,7 +185,7 @@ class GoogleClient:
                     # Configure audio settings for v1 API
                     audio = speech_v1.RecognitionAudio(content=audio_data)
                     # Use appropriate model based on language
-                    if language_code in ["yue-Hant-HK", "zh-CN", "zh-TW"]:
+                    if language_code in ["yue-HK", "zh-CN", "zh-TW"]:
                         # Use default model for Chinese languages (better support)
                         model = "default"
                     else:
@@ -240,14 +240,32 @@ class GoogleClient:
             return None
             
         try:
-            # Update voice configuration for the specified language
-            self.voice.language_code = language_code
+            # Create voice configuration for the specified language
+            voice = texttospeech_v1.VoiceSelectionParams()
+            voice.language_code = language_code
+            
+            # Set specific voice names for better quality
+            if language_code == "yue-HK":
+                voice.name = "yue-HK-Standard-B"  # Male Cantonese voice
+                voice.ssml_gender = texttospeech_v1.SsmlVoiceGender.MALE
+            elif language_code == "zh-CN":
+                voice.name = "zh-CN-Wavenet-A"
+                voice.ssml_gender = texttospeech_v1.SsmlVoiceGender.FEMALE
+            elif language_code == "zh-TW":
+                voice.name = "zh-TW-Wavenet-A"
+                voice.ssml_gender = texttospeech_v1.SsmlVoiceGender.FEMALE
+            elif language_code == "en-US":
+                voice.name = "en-US-Wavenet-A"
+                voice.ssml_gender = texttospeech_v1.SsmlVoiceGender.MALE
+            else:
+                # Default voice for other languages
+                voice.ssml_gender = texttospeech_v1.SsmlVoiceGender.NEUTRAL
             
             # Synthesize speech using v1 API
             synthesis_input = texttospeech_v1.SynthesisInput(text=text)
             response = self.tts_client.synthesize_speech(
                 input=synthesis_input,
-                voice=self.voice,
+                voice=voice,
                 audio_config=self.audio_config
             )
             

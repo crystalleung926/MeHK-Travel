@@ -26,14 +26,9 @@ class VoiceGraphController:
             if not self.llm:
                 raise Exception("Failed to initialize LLM - check API keys and configuration")
             
-            tools = self.tool_registry.get_all_tools()
-            if tools:
-                self.llm_with_tools = self.llm.bind_tools(tools)
-            else:
-                self.llm_with_tools = self.llm
-            
-            # Create chat manager with LLM
-            self.chat_manager = ChatStateManager(self.llm, self.llm_with_tools)
+            # Don't bind tools here - we'll bind them dynamically based on workflow type
+            # Create chat manager with base LLM (tools will be bound per request)
+            self.chat_manager = ChatStateManager(self.llm, self.llm)
             
             # Create memory checkpointer in the controller
             self.memory = InMemorySaver()
@@ -43,7 +38,50 @@ class VoiceGraphController:
         except Exception as e:
             raise
     
-    def process_text_input_stream(self, text: str, session_id: str = None, user_id: str = "public"):
+    def _get_router_tools(self):
+        """Get tools specifically useful for AI Router"""
+        all_tools = self.tool_registry.get_all_tools()
+        
+        # Filter for router-relevant tools
+        router_tool_names = [
+            'search_places_around_location_tool',
+            'search_nearby_facilities_tool',  # New Google Places API tool
+            'control_map_tool',
+            'get_nearby_facilities_tool',
+            'get_weather_tool',
+            # New starting location tools
+            'ask_starting_location_tool',
+            'handle_starting_location_choice_tool',
+            'geocode_starting_location_tool',
+            'handle_direct_location_tool',
+            'handle_location_with_coordinates_tool',
+            'generate_route_recommendations_tool'
+        ]
+        
+        router_tools = []
+        for tool in all_tools:
+            if hasattr(tool, 'name') and tool.name in router_tool_names:
+                router_tools.append(tool)
+        
+        return router_tools
+    
+    def _get_planner_tools(self):
+        """Get all tools for AI Planner (default behavior)"""
+        return self.tool_registry.get_all_tools()
+    
+    def _get_llm_with_tools(self, workflow_type: str):
+        """Get LLM bound with appropriate tools based on workflow type"""
+        if workflow_type == "router":
+            tools = self._get_router_tools()
+        else:
+            tools = self._get_planner_tools()
+        
+        if tools:
+            return self.llm.bind_tools(tools)
+        else:
+            return self.llm
+    
+    def process_text_input_stream(self, text: str, session_id: str = None, user_id: str = "public", user_location: Dict[str, float] = None, workflow_type: str = "planner"):
         """Process text input with LangGraph streaming workflow"""
         try:
             # Generate new session ID if not provided to ensure clean state
@@ -51,18 +89,32 @@ class VoiceGraphController:
                 import uuid
                 session_id = str(uuid.uuid4())
             
+            # Get LLM with appropriate tools for this workflow type
+            llm_with_tools = self._get_llm_with_tools(workflow_type)
+            
+            # Create a temporary ChatStateManager with the right tools for this request
+            temp_chat_manager = ChatStateManager(self.llm, llm_with_tools)
+            temp_graph = temp_chat_manager.graph.compile(checkpointer=self.memory)
+            
             
             
             # Create initial state with clean conversation to avoid tool call ID conflicts
             from ..services.chat.states.conversation_state import ConversationState
             from langchain_core.messages import HumanMessage
             
+            # Inject user location as a system context message if available
+            system_messages = []
+            if user_location and isinstance(user_location, dict) and 'lat' in user_location and 'lng' in user_location:
+                from langchain_core.messages import SystemMessage
+                system_messages.append(SystemMessage(content=f"USER_LOCATION: lat={user_location['lat']}, lng={user_location['lng']}"))
+
             initial_state = ConversationState(
-                messages=[HumanMessage(content=text)],  # Start with clean human message
+                messages=system_messages + [HumanMessage(content=text)],  # System context then human message
                 user_id=user_id,
                 session_id=session_id,
                 user_input=text,
-                is_stream=True  # Enable streaming for text input
+                is_stream=True,  # Enable streaming for text input
+                workflow_type=workflow_type  # Set workflow type for system message selection
             )
             
             # Use LangGraph streaming instead of direct LLM calls
@@ -72,7 +124,7 @@ class VoiceGraphController:
             
             # Use both "messages" for tokens and "updates" for completion detection
             # Add recursion limit to prevent infinite loops
-            for stream_mode, chunk in self.graph.stream(
+            for stream_mode, chunk in temp_graph.stream(
                 initial_state, 
                 config={
                     "configurable": {"thread_id": _thread_id},
@@ -151,6 +203,8 @@ class VoiceGraphController:
                         # Check if this is the output node with final response
                         if "output" in chunk:
                             output_data = chunk["output"]
+                            final_response = ""  # Initialize final_response
+                            
                             if isinstance(output_data, dict) and "final_response" in output_data:
                                 final_response = output_data.get("final_response", "")
                                 if final_response:
@@ -166,14 +220,16 @@ class VoiceGraphController:
                             from app.services.chat.tool_result_handler import ToolResultHandler
                             ToolResultHandler._add_state_data_to_state_data(state_data, output_data)
                             
-                            yield {
-                                        "type": "complete",
-                                        "response": final_response,
-                                        "metadata": {
-                                            "conversation_id": _thread_id,
-                                            "state_data": state_data.to_dict()
-                                        },
-                                    }
+                            # Only yield complete response if we have a final_response
+                            if final_response:
+                                yield {
+                                    "type": "complete",
+                                    "response": final_response,
+                                    "metadata": {
+                                        "conversation_id": _thread_id,
+                                        "state_data": state_data.to_dict()
+                                    },
+                                }
                         
                         # Handle tool calls from llm_response node
                         if "llm_response" in chunk:
@@ -318,7 +374,7 @@ class VoiceGraphController:
             "get_weather_tool": "🌤️ Checking weather conditions...",
             "create_multi_day_trip_plan": "🧭 Creating your multi-day trip plan...",
             "create_itinerary_tool": "🗓️ Building an itinerary...",
-            # Removed hardcoded route_map_tool - using proper route recommendation tools instead
+            "generate_route_recommendations_tool": "🗺️ Finding route options...",
             "unknown_tool": "🔧 Using tool..."
         }
         return tool_messages.get(tool_name, f"🔧 Using {tool_name}...")

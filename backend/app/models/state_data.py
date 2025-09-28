@@ -52,6 +52,59 @@ class PlaceData(BaseModel):
     longitude: Optional[float] = None
     opening_hours: Optional[Dict[str, Any]] = None
     photos: List[str] = []
+    # Additional fields for Google Places
+    place_id: Optional[str] = None
+    distance: Optional[int] = None  # Distance in meters
+    open_now: Optional[bool] = None
+    phone: Optional[str] = None
+
+
+class GooglePlaceData(BaseModel):
+    """Google Places API response place model"""
+    id: str
+    name: str
+    position: Dict[str, float]  # {"lat": float, "lng": float}
+    distance: Optional[int] = None  # Distance in meters
+    rating: Optional[float] = None
+    priceLevel: Optional[int] = None
+    category: Optional[str] = None
+    address: str
+    open_now: Optional[bool] = None
+    photos: List[Dict[str, Any]] = []
+    website: Optional[str] = None
+    phone: Optional[str] = None
+    description: Optional[str] = None
+    
+    def to_place_data(self) -> PlaceData:
+        """Convert Google Place data to standard PlaceData format"""
+        return PlaceData(
+            place_id=self.id,
+            name=self.name,
+            address=self.address,
+            description=self.description,
+            rating=self.rating,
+            price_level=str(self.priceLevel) if self.priceLevel is not None else None,
+            place_type=self.category,
+            website=self.website,
+            latitude=self.position.get("lat"),
+            longitude=self.position.get("lng"),
+            distance=self.distance,
+            open_now=self.open_now,
+            phone=self.phone,
+            photos=[photo.get("name", "") for photo in self.photos] if self.photos else []
+        )
+
+
+class GooglePlacesResponse(BaseModel):
+    """Google Places API search response model"""
+    success: bool
+    location: Optional[str] = None
+    search_type: Optional[str] = None
+    places: List[GooglePlaceData] = []
+    count: int = 0
+    ui_action: Optional[str] = None
+    message: Optional[str] = None
+    error: Optional[str] = None
 
 
 class RouteStep(BaseModel):

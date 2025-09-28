@@ -46,8 +46,9 @@ class ToolResultHandler:
         "add_event_to_user_list_tool": "event",
         "remove_event_from_user_list_tool": "event",
         
-        # Place tools (1 tool)
+        # Place tools (2 tools)
         "search_places_around_location_tool": "place",
+        "search_nearby_facilities_tool": "place",
         
         # Weather tools (1 tool)
         "get_weather_tool": "weather",
@@ -203,19 +204,41 @@ class ToolResultHandler:
             # Handle single place details
             if "place" in result_dict:
                 place_data = result_dict["place"]
+
+                # Normalize types: price_level -> str; photos -> List[str]
+                raw_price_level = place_data.get("price_level") or place_data.get("priceLevel")
+                price_level: Optional[str] = None
+                if raw_price_level is not None:
+                    try:
+                        price_level = str(raw_price_level)
+                    except Exception:
+                        price_level = None
+
+                raw_photos = place_data.get("photos", [])
+                photos: List[str] = []
+                try:
+                    for p in raw_photos:
+                        if isinstance(p, str):
+                            photos.append(p)
+                        elif isinstance(p, dict):
+                            photos.append(p.get("googleMapsUri") or p.get("photoUri") or p.get("name") or "")
+                    photos = [p for p in photos if p]
+                except Exception:
+                    photos = []
+
                 place_obj = PlaceData(
                     name=place_data.get("name", ""),
                     address=place_data.get("address", ""),
                     description=place_data.get("description"),
                     rating=place_data.get("rating"),
-                    price_level=place_data.get("price_level"),
+                    price_level=price_level,
                     place_type=place_data.get("place_type"),
                     url=place_data.get("url"),
                     website=place_data.get("website"),
                     latitude=place_data.get("latitude"),
                     longitude=place_data.get("longitude"),
                     opening_hours=place_data.get("opening_hours"),
-                    photos=place_data.get("photos", [])
+                    photos=photos
                 )
                 
                 if not hasattr(state, 'places') or state.places is None:
@@ -233,19 +256,40 @@ class ToolResultHandler:
                     latitude = position.get("lat") if position else place_data.get("latitude")
                     longitude = position.get("lng") if position else place_data.get("longitude")
                     
+                    # Normalize types
+                    raw_price_level = place_data.get("price_level") or place_data.get("priceLevel")
+                    price_level: Optional[str] = None
+                    if raw_price_level is not None:
+                        try:
+                            price_level = str(raw_price_level)
+                        except Exception:
+                            price_level = None
+
+                    raw_photos = place_data.get("photos", [])
+                    photos: List[str] = []
+                    try:
+                        for p in raw_photos:
+                            if isinstance(p, str):
+                                photos.append(p)
+                            elif isinstance(p, dict):
+                                photos.append(p.get("googleMapsUri") or p.get("photoUri") or p.get("name") or "")
+                        photos = [p for p in photos if p]
+                    except Exception:
+                        photos = []
+
                     place_obj = PlaceData(
                         name=place_data.get("name", ""),
                         address=place_data.get("address", ""),
                         description=place_data.get("description"),
                         rating=place_data.get("rating"),
-                        price_level=place_data.get("price_level") or place_data.get("priceLevel"),
+                        price_level=price_level,
                         place_type=place_data.get("place_type") or place_data.get("category"),
                         url=place_data.get("url"),
                         website=place_data.get("website"),
                         latitude=latitude,
                         longitude=longitude,
                         opening_hours=place_data.get("opening_hours"),
-                        photos=place_data.get("photos", [])
+                        photos=photos
                     )
                     
                     if not hasattr(state, 'places') or state.places is None:

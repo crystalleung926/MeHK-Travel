@@ -14,6 +14,7 @@ class ToolResultProcessorNode:
             'search_hk_events_tool',
             'search_events_by_description_tool', 
             'search_places_around_location_tool',
+            'search_nearby_facilities_tool',  # Add Google Places API tool
             'get_weather_tool'
         ]
     

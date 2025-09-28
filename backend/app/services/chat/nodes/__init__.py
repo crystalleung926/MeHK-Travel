@@ -1,4 +1,4 @@
-from .voice_input_node import VoiceInputNode
+
 from .text_processing_node import TextProcessingNode
 from .llm_response_node import LLMResponseNode
 from .tool_call_node import ToolCallNode
@@ -10,7 +10,6 @@ from .voice_output_node import VoiceOutputNode
 from .error_handling_node import ErrorHandlingNode
 
 __all__ = [
-    'VoiceInputNode',
     'TextProcessingNode', 
     'LLMResponseNode',
     'ToolCallNode',
