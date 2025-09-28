@@ -1,0 +1,173 @@
+{
+  "app": {
+    "title": "AI Mega Travel HK",
+    "subtitle": "智能旅游助手"
+  },
+  "navigation": {
+    "discover": "探索活动",
+    "search": "搜索活动", 
+    "aiPlanner": "AI 行程规划",
+    "tickets": "票券管理",
+    "weather": "天气中心",
+    "itinerary": "行程规划",
+    "bottomNav": {
+      "discover": "探索",
+      "aiRouter": "AI 导航",
+      "search": "搜索",
+      "aiPlanner": "AI 行程",
+      "tickets": "票券",
+      "weather": "天气"
+    }
+  },
+  "discover": {
+    "featured": "精选与趋势",
+    "categories": "类别浏览",
+    "mapSearch": "地图检索",
+    "advancedFilters": "高级筛选",
+    "noEventsFound": "没有找到符合条件的活动",
+    "openInGoogleMaps": "在 Google Maps 中打开",
+    "searchNearby": "搜索附近",
+    "clearFilters": "清除筛选",
+    "filters": {
+      "startDate": "开始日期",
+      "endDate": "结束日期",
+      "location": "地区",
+      "allLocations": "所有地区",
+      "venueType": "场地类型",
+      "indoor": "室内",
+      "outdoor": "户外",
+      "cost": "费用",
+      "free": "免费",
+      "paid": "收费"
+    },
+    "locations": {
+      "central": "中环",
+      "tsimShaTsui": "尖沙咀",
+      "causewayBay": "铜锣湾",
+      "westKowloon": "西九"
+    }
+  },
+  "common": {
+    "free": "免费",
+    "location": "地点",
+    "date": "日期",
+    "time": "时间",
+    "price": "价格",
+    "category": "类别",
+    "loading": "加载中...",
+    "error": "错误",
+    "success": "成功",
+    "cancel": "取消",
+    "confirm": "确认",
+    "save": "保存",
+    "edit": "编辑",
+    "delete": "删除",
+    "search": "搜索",
+    "filter": "筛选",
+    "sort": "排序",
+    "view": "查看",
+    "close": "关闭",
+    "back": "返回",
+    "next": "下一步",
+    "previous": "上一步",
+    "submit": "提交",
+    "reset": "重置",
+    "retry": "重试"
+  },
+  "weather": {
+    "title": "天气中心",
+    "currentWeather": "当前天气",
+    "forecast": "天气预报",
+    "temperature": "温度",
+    "humidity": "湿度",
+    "windSpeed": "风速",
+    "precipitation": "降雨概率",
+    "feelsLike": "体感温度",
+    "uvIndex": "紫外线指数",
+    "airQuality": "空气质量",
+    "refresh": "刷新天气",
+    "loadError": "无法加载天气数据"
+  },
+  "events": {
+    "title": "活动标题",
+    "description": "活动描述",
+    "location": "活动地点",
+    "date": "活动日期",
+    "time": "活动时间",
+    "price": "活动价格",
+    "category": "活动类别",
+    "organizer": "主办单位",
+    "capacity": "人数限制",
+    "bookNow": "立即预订",
+    "share": "分享",
+    "favorite": "收藏",
+    "report": "举报"
+  },
+  "chat": {
+    "title": "AI 助手",
+    "placeholder": "询问行程相关问题...",
+    "send": "发送",
+    "typing": "正在输入...",
+    "thinking": "思考中...",
+    "error": "发生错误，请重试",
+    "voiceInput": "语音输入",
+    "voiceOutput": "语音输出",
+    "welcomeMessage": "有什么可以帮您的吗？",
+    "minimizeChat": "最小化聊天",
+    "expandChat": "展开聊天",
+    "newChat": "新对话",
+    "clearHistory": "清除对话记录"
+  },
+  "language": {
+    "switch": "切换语言",
+    "traditionalChinese": "繁體中文",
+    "simplifiedChinese": "简体中文", 
+    "english": "English"
+  },
+  "map": {
+    "title": "地图与路线",
+    "search": "搜索地点",
+    "route": "路线",
+    "hideRoute": "隐藏路线",
+    "showRoute": "显示路线",
+    "rainAvoidance": "避雨模式",
+    "hideRainAvoidance": "关闭避雨模式",
+    "showRainAvoidance": "开启避雨模式",
+    "accessibility": "无障碍模式",
+    "hideAccessibility": "关闭无障碍模式",
+    "showAccessibility": "开启无障碍模式",
+    "luggageStorage": "行李寄存点",
+    "hideLuggageStorage": "隐藏行李寄存点",
+    "showLuggageStorage": "显示行李寄存点"
+  },
+  "itinerary": {
+    "title": "行程",
+    "startDate": "开始日期",
+    "endDate": "结束日期",
+    "day": "第{{day}}天",
+    "noArrangements": "第{{day}}天暂无安排",
+    "addActivity": "点击 + 按钮添加活动",
+    "addToItinerary": "加入行程",
+    "addedToItinerary": "已加入行程",
+    "route": "行程路线"
+  },
+  "eventModal": {
+    "title": "新增活动",
+    "eventName": "活动名称",
+    "location": "地点",
+    "enterEventName": "输入活动名称",
+    "enterLocation": "输入地点",
+    "saveEvent": "保存活动",
+    "nameRequired": "活动名称不能为空",
+    "locationRequired": "地点不能为空",
+    "startTimeRequired": "开始时间不能为空",
+    "endTimeRequired": "结束时间不能为空",
+    "endTimeAfterStart": "结束时间必须晚于开始时间",
+    "timeConflict": "与现有活动 \"{{eventName}}\" 时间冲突 ({{startTime}} - {{endTime}})"
+  },
+  "eventCard": {
+    "addToSchedule": "加入行程",
+    "weatherRiskLow": "天气风险:低",
+    "weatherRiskMedium": "天气风险:中"
+  }
+}

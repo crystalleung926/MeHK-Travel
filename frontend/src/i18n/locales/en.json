@@ -1,0 +1,173 @@
+{
+  "app": {
+    "title": "AI Mega Travel HK",
+    "subtitle": "Smart Travel Assistant"
+  },
+  "navigation": {
+    "discover": "Discover Events",
+    "search": "Search Events", 
+    "aiPlanner": "AI Trip Planner",
+    "tickets": "Ticket Management",
+    "weather": "Weather Center",
+    "itinerary": "Trip Planning",
+    "bottomNav": {
+      "discover": "Discover",
+      "aiRouter": "AI Router",
+      "search": "Search",
+      "aiPlanner": "AI Trip",
+      "tickets": "Tickets",
+      "weather": "Weather"
+    }
+  },
+  "discover": {
+    "featured": "Featured & Trending",
+    "categories": "Browse Categories",
+    "mapSearch": "Map Search",
+    "advancedFilters": "Advanced Filters",
+    "noEventsFound": "No events found matching your criteria",
+    "openInGoogleMaps": "Open in Google Maps",
+    "searchNearby": "Search Nearby",
+    "clearFilters": "Clear Filters",
+    "filters": {
+      "startDate": "Start Date",
+      "endDate": "End Date",
+      "location": "Location",
+      "allLocations": "All Locations",
+      "venueType": "Venue Type",
+      "indoor": "Indoor",
+      "outdoor": "Outdoor",
+      "cost": "Cost",
+      "free": "Free",
+      "paid": "Paid"
+    },
+    "locations": {
+      "central": "Central",
+      "tsimShaTsui": "Tsim Sha Tsui",
+      "causewayBay": "Causeway Bay",
+      "westKowloon": "West Kowloon"
+    }
+  },
+  "common": {
+    "free": "Free",
+    "location": "Location",
+    "date": "Date",
+    "time": "Time",
+    "price": "Price",
+    "category": "Category",
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "search": "Search",
+    "filter": "Filter",
+    "sort": "Sort",
+    "view": "View",
+    "close": "Close",
+    "back": "Back",
+    "next": "Next",
+    "previous": "Previous",
+    "submit": "Submit",
+    "reset": "Reset",
+    "retry": "Retry"
+  },
+  "weather": {
+    "title": "Weather Center",
+    "currentWeather": "Current Weather",
+    "forecast": "Weather Forecast",
+    "temperature": "Temperature",
+    "humidity": "Humidity",
+    "windSpeed": "Wind Speed",
+    "precipitation": "Precipitation",
+    "feelsLike": "Feels Like",
+    "uvIndex": "UV Index",
+    "airQuality": "Air Quality",
+    "refresh": "Refresh Weather",
+    "loadError": "Unable to load weather data"
+  },
+  "events": {
+    "title": "Event Title",
+    "description": "Event Description",
+    "location": "Event Location",
+    "date": "Event Date",
+    "time": "Event Time",
+    "price": "Event Price",
+    "category": "Event Category",
+    "organizer": "Organizer",
+    "capacity": "Capacity",
+    "bookNow": "Book Now",
+    "share": "Share",
+    "favorite": "Favorite",
+    "report": "Report"
+  },
+  "chat": {
+    "title": "AI Assistant",
+    "placeholder": "Ask itinerary related questions...",
+    "send": "Send",
+    "typing": "Typing...",
+    "thinking": "Thinking...",
+    "error": "An error occurred, please try again",
+    "voiceInput": "Voice Input",
+    "voiceOutput": "Voice Output",
+    "welcomeMessage": "What can I help you with?",
+    "minimizeChat": "Minimize Chat",
+    "expandChat": "Expand Chat",
+    "newChat": "New Chat",
+    "clearHistory": "Clear History"
+  },
+  "language": {
+    "switch": "Switch Language",
+    "traditionalChinese": "繁體中文",
+    "simplifiedChinese": "简体中文", 
+    "english": "English"
+  },
+  "map": {
+    "title": "Map & Routes",
+    "search": "Search Location",
+    "route": "Route",
+    "hideRoute": "Hide Route",
+    "showRoute": "Show Route",
+    "rainAvoidance": "Rain Avoidance",
+    "hideRainAvoidance": "Disable Rain Avoidance",
+    "showRainAvoidance": "Enable Rain Avoidance",
+    "accessibility": "Accessibility Mode",
+    "hideAccessibility": "Disable Accessibility Mode",
+    "showAccessibility": "Enable Accessibility Mode",
+    "luggageStorage": "Luggage Storage",
+    "hideLuggageStorage": "Hide Luggage Storage",
+    "showLuggageStorage": "Show Luggage Storage"
+  },
+  "itinerary": {
+    "title": "Itinerary",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "day": "Day {{day}}",
+    "noArrangements": "Day {{day}} - No arrangements",
+    "addActivity": "Click + button to add activity",
+    "addToItinerary": "Add to Itinerary",
+    "addedToItinerary": "Added to Itinerary",
+    "route": "Trip Route"
+  },
+  "eventModal": {
+    "title": "Add Event",
+    "eventName": "Event Name",
+    "location": "Location",
+    "enterEventName": "Enter event name",
+    "enterLocation": "Enter location",
+    "saveEvent": "Save Event",
+    "nameRequired": "Event name cannot be empty",
+    "locationRequired": "Location cannot be empty",
+    "startTimeRequired": "Start time cannot be empty",
+    "endTimeRequired": "End time cannot be empty",
+    "endTimeAfterStart": "End time must be after start time",
+    "timeConflict": "Time conflict with existing event \"{{eventName}}\" ({{startTime}} - {{endTime}})"
+  },
+  "eventCard": {
+    "addToSchedule": "Add to Schedule",
+    "weatherRiskLow": "Weather Risk: Low",
+    "weatherRiskMedium": "Weather Risk: Medium"
+  }
+}

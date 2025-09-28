@@ -2,7 +2,9 @@ import requests
 import logging
 from datetime import datetime, date, timedelta
 from typing import Dict, List, Any, Optional
-from ..models.weather_model import WeatherDatabase, WeatherForecast
+from ..models.weather_model import WeatherDatabase, WeatherForecast, WeatherAICacheDB
+from ..services.llm_service import LLMService
+import hashlib
 import json
 
 logger = logging.getLogger(__name__)
@@ -12,6 +14,9 @@ class HongKongWeatherService:
     
     def __init__(self, database_url: str = None):
         self.db = WeatherDatabase(database_url)
+        # AI cache DB uses same engine
+        self.ai_cache = WeatherAICacheDB(self.db.engine)
+        self.llm_service = LLMService()
         self.base_url = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php"
     
         
@@ -776,6 +781,207 @@ class HongKongWeatherService:
     def cleanup_old_data(self, days_to_keep: int = 30):
         """Clean up old weather data"""
         self.db.cleanup_old_data(days_to_keep)
+
+    def _hash_insights_key(self, current_weather: WeatherForecast, warnings: Dict[str, Any], lang: str) -> str:
+        payload = {
+            "lang": lang,
+            "weather": {
+                "temperature": current_weather.temperature_avg or current_weather.temperature_max or 0,
+                "condition": current_weather.weather_condition,
+                "humidity": current_weather.humidity_avg,
+                "wind_speed": current_weather.wind_speed,
+                "uv_index": current_weather.uv_index,
+            },
+            "warnings": [
+                {
+                    "title": (w.get("name") or w.get("type") or ""),
+                    "details": w.get("details") or []
+                }
+                for w in (warnings.get("warnings") or [])
+            ]
+        }
+        m = hashlib.sha256()
+        m.update(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+        return m.hexdigest()
+
+    def get_ai_insights(self, lang: str = "tc") -> Dict[str, Any]:
+        """Return cached AI insights for warnings + strategies; generate and cache if stale/missing."""
+        # Gather inputs
+        current = self.get_current_weather("Hong Kong", lang) or self.get_weather_forecast(date.today())
+        warnings = self.get_weather_warnings(lang=lang)
+        if not current:
+            raise Exception("No current weather available")
+
+        cache_key = self._hash_insights_key(current, warnings or {}, lang)
+        cached = self.ai_cache.get_by_key(cache_key)
+        
+        # Check if cache is still fresh (within 12 hours - twice daily)
+        if cached and cached.updated_at:
+            from datetime import datetime, timedelta
+            cache_age = datetime.now(cached.updated_at.tzinfo) - cached.updated_at
+            if cache_age < timedelta(hours=12):
+                return {
+                    "warning_summaries": cached.warning_summaries or [],
+                    "strategies": cached.strategies or [],
+                    "source": "cache",
+                    "updated_at": (cached.updated_at.isoformat() if cached.updated_at else None)
+                }
+            else:
+                logger.info(f"Cache expired (age: {cache_age}), regenerating insights")
+
+        # Prepare prompt for per-warning summaries
+        warning_summaries: List[str] = []
+        llm = self.llm_service.get_llm("qwen/qwen-plus-2025-07-28", temperature=0.3)
+
+        for w in (warnings.get("warnings") or []):
+            details = w.get("details") or []
+            if not details:
+                warning_summaries.append(w.get("name") or w.get("type") or "Weather warning")
+                continue
+            prompt = (
+                "只根據以下天氣警告的 details 陣列內容，用一句簡單中文總結重點，著重實際影響與行動建議：\n" +
+                "\n".join([str(d) for d in details if isinstance(d, str) and d.strip()])
+            )
+            try:
+                resp = llm.invoke(prompt)
+                text = getattr(resp, "content", None) or str(resp)
+                warning_summaries.append(text.strip())
+            except Exception:
+                warning_summaries.append("（摘要失敗）")
+
+        # Strategies prompt (expects strict JSON)
+        weather_context = f"溫度: {current.temperature_avg or current.temperature_max or 0}°C, 狀況: {current.weather_condition}, 濕度: {current.humidity_avg}%, 風速: {current.wind_speed}km/h, UV: {current.uv_index}"
+        warnings_context = "\n\n".join([
+            f"#{i+1} {(w.get('name') or w.get('type') or '')}\n" + "\n".join([str(d) for d in (w.get('details') or []) if isinstance(d, str)])
+            for i, w in enumerate(warnings.get("warnings") or [])
+        ])
+        
+        # Always generate strategies based on current weather, with or without warnings
+        if warnings_context.strip():
+            strategies_prompt = (
+                "根據以下「天氣現況」與「天氣警告詳情」，提供最多3項「風險策略」，輸出必須是純 JSON（不要加入任何解說文字），格式如下：\n"+
+                '{"strategies": [{"title":"...","description":"...","emoji":"..."},{"title":"...","description":"...","emoji":"..."},{"title":"...","description":"...","emoji":"..."}]}' +
+                f"\n\n請用繁體中文\n\n天氣現況：\n{weather_context}\n\n天氣警告詳情：\n{warnings_context}"
+            )
+        else:
+            strategies_prompt = (
+                "根據以下「天氣現況」，提供最多3項「生活建議」，輸出必須是純 JSON（不要加入任何解說文字），格式如下：\n"+
+                '{"strategies": [{"title":"...","description":"...","emoji":"..."},{"title":"...","description":"...","emoji":"..."},{"title":"...","description":"...","emoji":"..."}]}' +
+                f"\n\n請用繁體中文建議內容可包括：防曬、穿著、戶外活動、健康提醒等。\n\n天氣現況：\n{weather_context}"
+            )
+        
+        strategies: List[Dict[str, Any]] = []
+        try:
+            resp = llm.invoke(strategies_prompt)
+            text = getattr(resp, "content", None) or str(resp)
+            data = json.loads(text)
+            if isinstance(data, dict) and isinstance(data.get("strategies"), list):
+                for s in data["strategies"][:3]:
+                    strategies.append({
+                        "title": str(s.get("title", "策略")),
+                        "description": str(s.get("description", "")),
+                        "emoji": (str(s.get("emoji")) if s.get("emoji") else None)
+                    })
+        except Exception:
+            # Fallback: generate simple strategies based on weather conditions
+            fallback_strategies = self._generate_fallback_strategies(current)
+            strategies.extend(fallback_strategies)
+
+        # Upsert cache
+        record = self.ai_cache.upsert(cache_key, {
+            "location": "Hong Kong",
+            "lang": lang,
+            "warning_summaries": warning_summaries,
+            "strategies": strategies,
+            "source_payload": {
+                "weather": weather_context,
+                "warnings_count": len(warnings.get("warnings") or [])
+            }
+        })
+
+        return {
+            "warning_summaries": record.warning_summaries or warning_summaries,
+            "strategies": record.strategies or strategies,
+            "source": "fresh",
+            "updated_at": (record.updated_at.isoformat() if record.updated_at else None)
+        }
+
+    def _generate_fallback_strategies(self, current_weather: WeatherForecast) -> List[Dict[str, Any]]:
+        """Generate simple fallback strategies based on current weather conditions"""
+        strategies = []
+        temp = current_weather.temperature_avg or current_weather.temperature_max or 0
+        condition = (current_weather.weather_condition or "").lower()
+        humidity = current_weather.humidity_avg or 0
+        uv_index = current_weather.uv_index or 0
+        wind_speed = current_weather.wind_speed or 0
+        
+        # Temperature-based strategies
+        if temp >= 30:
+            strategies.append({
+                "title": "高溫防護",
+                "description": "氣溫較高，建議穿著輕便透氣衣物，多補充水分，避免長時間戶外活動。",
+                "emoji": "🌡️"
+            })
+        elif temp <= 15:
+            strategies.append({
+                "title": "保暖提醒",
+                "description": "氣溫較低，建議穿著保暖衣物，注意手腳保暖，避免著涼。",
+                "emoji": "🧥"
+            })
+        
+        # UV index strategies
+        if uv_index >= 6:
+            strategies.append({
+                "title": "防曬措施",
+                "description": f"紫外線指數{uv_index}，外出請塗抹防曬霜，佩戴太陽眼鏡與遮陽帽。",
+                "emoji": "☀️"
+            })
+        
+        # Weather condition strategies
+        if "rain" in condition or "shower" in condition:
+            strategies.append({
+                "title": "雨天準備",
+                "description": "可能有降雨，建議攜帶雨具，選擇有蓋行人通道路線。",
+                "emoji": "🌧️"
+            })
+        elif "cloudy" in condition or "overcast" in condition:
+            strategies.append({
+                "title": "陰天活動",
+                "description": "多雲天氣，適合戶外活動，但請注意天氣變化。",
+                "emoji": "☁️"
+            })
+        elif "sunny" in condition or "clear" in condition:
+            strategies.append({
+                "title": "晴天建議",
+                "description": "天氣晴朗，適合戶外活動，但請注意防曬和補充水分。",
+                "emoji": "☀️"
+            })
+        
+        # Wind strategies
+        if wind_speed >= 20:
+            strategies.append({
+                "title": "強風注意",
+                "description": "風勢較強，外出請注意安全，避免在空曠地方停留。",
+                "emoji": "💨"
+            })
+        
+        # Humidity strategies
+        if humidity >= 80:
+            strategies.append({
+                "title": "濕度提醒",
+                "description": "濕度較高，建議穿著透氣衣物，注意室內通風。",
+                "emoji": "💧"
+            })
+        
+        # Ensure we have at least 3 strategies
+        while len(strategies) < 3:
+            strategies.append({
+                "title": "一般建議",
+                "description": "請根據個人情況調整活動安排，注意身體狀況。",
+                "emoji": "💡"
+            })
+        
+        return strategies[:3]
 
 
 

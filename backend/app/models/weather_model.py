@@ -252,3 +252,60 @@ class WeatherDatabase:
             raise e
         finally:
             session.close()
+
+
+# AI cache model (uses separate SQL migration under schema weather)
+from sqlalchemy.dialects.postgresql import JSONB as _JSONB
+
+class WeatherAICache(Base):
+    __tablename__ = "weather_ai_cache"
+    __table_args__ = ({'schema': 'weather'})
+
+    id = Column(Integer, primary_key=True)
+    cache_key = Column(String(128), unique=True, nullable=False)
+    location = Column(String(100), nullable=False, default="Hong Kong")
+    lang = Column(String(10), nullable=False, default="tc")
+    warning_summaries = Column(_JSONB, nullable=False, default=list)
+    strategies = Column(_JSONB, nullable=False, default=list)
+    source_payload = Column(_JSONB, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class WeatherAICacheDB:
+    def __init__(self, engine):
+        SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+        self.SessionLocal = SessionLocal
+
+    def get_session(self):
+        return self.SessionLocal()
+
+    def get_by_key(self, cache_key: str) -> Optional[WeatherAICache]:
+        session = self.get_session()
+        try:
+            return session.query(WeatherAICache).filter(WeatherAICache.cache_key == cache_key).first()
+        finally:
+            session.close()
+
+    def upsert(self, cache_key: str, data: Dict[str, Any]) -> WeatherAICache:
+        session = self.get_session()
+        try:
+            existing = session.query(WeatherAICache).filter(WeatherAICache.cache_key == cache_key).first()
+            if existing:
+                for k, v in data.items():
+                    if hasattr(existing, k):
+                        setattr(existing, k, v)
+                existing.updated_at = datetime.utcnow()
+                session.commit()
+                return existing
+            else:
+                record = WeatherAICache(cache_key=cache_key, **data)
+                session.add(record)
+                session.commit()
+                session.refresh(record)
+                return record
+        except Exception as e:
+            session.rollback()
+            raise e
+        finally:
+            session.close()

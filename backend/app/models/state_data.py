@@ -1,6 +1,9 @@
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel
 from datetime import datetime
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class WeatherData(BaseModel):
@@ -103,8 +106,15 @@ class StateData(BaseModel):
         self.weather.append(weather_data)
     
     def add_event(self, event_data: EventData):
-        """Add event data to state"""
-        self.events.append(event_data)
+        """Add event data to state (prevent duplicates)"""
+        # Check for duplicates based on event name, date, and location
+        event_key = f"{event_data.event_name}_{event_data.date_start}_{event_data.location}"
+        existing_keys = [f"{e.event_name}_{e.date_start}_{e.location}" for e in self.events]
+        
+        if event_key not in existing_keys:
+            self.events.append(event_data)
+        else:
+            logger.warning(f"Event '{event_data.event_name}' already exists, skipping duplicate")
     
     def add_place(self, place_data: PlaceData):
         """Add place data to state"""

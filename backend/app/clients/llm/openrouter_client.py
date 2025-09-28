@@ -21,6 +21,7 @@ class OpenRouterClient(LLMClient):
             # For now, return a list of common models including the requested ones
             return [
                 "qwen/qwen3-4b:free",
+                "qwen/qwen3-14b",
                 "qwen/qwen-plus-2025-07-28",
                 "qwen/qwen-2.5-72b-instruct:free",
                 "qwen/qwen-2.5-32b-instruct", 

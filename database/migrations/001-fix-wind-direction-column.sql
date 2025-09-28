@@ -12,3 +12,5 @@ ALTER COLUMN wind_direction TYPE TEXT;
 \d weather.weather_forecasts;
 
 
+
+

@@ -10,7 +10,10 @@ class LLMResponseNode:
     """Node for generating LLM response and determining if tools are needed"""
     
     def __init__(self, llm_with_tools):
+        if not llm_with_tools:
+            raise ValueError("llm_with_tools cannot be None")
         self.llm_with_tools = llm_with_tools
+        logger.info("LLMResponseNode initialized successfully")
     
     def process(self, state: ConversationState) -> ConversationState:
         """Generate LLM response and determine if tools are needed (synchronous)"""

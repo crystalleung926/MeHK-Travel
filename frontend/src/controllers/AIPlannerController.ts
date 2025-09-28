@@ -152,7 +152,6 @@ export class AIPlannerController {
       
       // Check if cache is still valid (within 30 minutes)
       if (now - cached.timestamp < this.CACHE_DURATION) {
-        console.log('🌤️ Using cached weather data for', currentDate);
         this.setState({ weatherData: cached.data });
         return;
       } else {
@@ -557,6 +556,20 @@ export class AIPlannerController {
   getEventsForCurrentDay(): PlannedEvent[] {
     const currentDate = this.getCurrentDate();
     return this.state.plannedEvents.filter(event => event.date === currentDate);
+  }
+
+  getEventsForDate(date: string): PlannedEvent[] {
+    return this.state.plannedEvents.filter(event => event.date === date);
+  }
+
+  reorderEvents(reorderedEvents: PlannedEvent[]): void {
+    // Update the planned events with the new order
+    const currentDate = this.getCurrentDate();
+    const otherEvents = this.state.plannedEvents.filter(event => event.date !== currentDate);
+    
+    this.setState({
+      plannedEvents: [...otherEvents, ...reorderedEvents]
+    });
   }
 
   private calculateSequenceNumber(startTime: string, existingEvents: PlannedEvent[]): number {

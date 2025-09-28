@@ -51,7 +51,7 @@ class ChatStateManager:
         graph.add_node("text_processing", self.text_processing_node.process)
         graph.add_node("llm_response", self.llm_response_node.process)
         graph.add_node("tool_call", self.tool_call_node.process)
-        graph.add_node("voice_output", self.voice_output_node.process)
+        graph.add_node("output", self.voice_output_node.process)
         graph.add_node("error_handling", self.error_handling_node.process)
     
     def _add_edges(self, graph: StateGraph) -> None:
@@ -62,21 +62,21 @@ class ChatStateManager:
         # Text processing -> LLM reasoning (with system message)
         graph.add_edge("text_processing", "llm_response")
         
-        # LLM reasoning -> Tool call or Voice output (conditional)
+        # LLM reasoning -> Tool call or Output (conditional)
         graph.add_conditional_edges(
             "llm_response",
             self._should_use_tools,
             {
                 "tool_call": "tool_call",
-                "voice_output": "voice_output"
+                "output": "output"
             }
         )
         
         # Tool call -> LLM reasoning (to process tool results)
         graph.add_edge("tool_call", "llm_response")
         
-        # Voice output -> End
-        graph.add_edge("voice_output", END)
+        # Output -> End
+        graph.add_edge("output", END)
         
         # Error handling
         graph.add_conditional_edges(
@@ -92,28 +92,28 @@ class ChatStateManager:
         """Determine if tools should be used based on LLM response"""
         # Check if we already have a final response
         if state.final_response:
-            logger.info("Final response already exists, going to voice output")
-            return "voice_output"
+            logger.info("Final response already exists, going to output")
+            return "output"
         
         # Check if we have too many tool calls (prevent infinite loops)
         if len(state.tool_results) >= 10:  # Increased limit to 10 tool executions for complex workflows
             logger.warning(f"Too many tool calls ({len(state.tool_results)}), forcing final response")
-            return "voice_output"
+            return "output"
         
         # Check if we've already searched for similar information recently
         recent_tools = [result.get("tool_name", "") for result in state.tool_results[-3:]]  # Last 3 tools
         if len(recent_tools) >= 3 and all("search" in tool or "web_search" in tool for tool in recent_tools):
             logger.warning("Too many consecutive searches, forcing final response")
-            return "voice_output"
+            return "output"
         
         # If we have tool calls, execute tools
         if state.tool_calls:
             logger.info(f"Executing {len(state.tool_calls)} tool calls")
             return "tool_call"
-        # No tool calls, go to voice output (final response)
+        # No tool calls, go to output (final response)
         else:
             logger.info("No tool calls, generating final response")
-            return "voice_output"
+            return "output"
     
     def _should_retry(self, state: ConversationState) -> str:
         """Determine if we should retry or end the conversation"""
