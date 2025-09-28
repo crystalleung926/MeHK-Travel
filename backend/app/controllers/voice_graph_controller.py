@@ -6,11 +6,10 @@ from ..utils.state_data_parser import StateDataParser
 from ..services.llm_service import LLMService
 from ..services.tool_registry_service import ToolRegistryService
 from langgraph.checkpoint.memory import InMemorySaver
-import logging
 import asyncio
 from typing import Dict, Any
 
-logger = logging.getLogger(__name__)
+ 
 
 
 class VoiceGraphController:
@@ -19,44 +18,29 @@ class VoiceGraphController:
     def __init__(self):
         try:
             # Create LLM and tools outside the graph (following LangGraph tutorial pattern)
-            logger.info("Initializing LLM service...")
             self.llm_service = LLMService()
-            logger.info("Initializing tool registry...")
             self.tool_registry = ToolRegistryService()
             
             # Get LLM instance with streaming enabled and bind tools
-            logger.info("Getting LLM instance...")
             self.llm = self.llm_service.get_llm("qwen/qwen3-14b", streaming=True)
             if not self.llm:
                 raise Exception("Failed to initialize LLM - check API keys and configuration")
             
-            logger.info("Getting tools...")
             tools = self.tool_registry.get_all_tools()
             if tools:
-                logger.info(f"Binding {len(tools)} tools to LLM...")
                 self.llm_with_tools = self.llm.bind_tools(tools)
-                logger.info(f"Successfully bound {len(tools)} tools to LLM")
             else:
                 self.llm_with_tools = self.llm
-                logger.info("No tools available, using LLM without tools")
             
             # Create chat manager with LLM
-            logger.info("Creating chat state manager...")
             self.chat_manager = ChatStateManager(self.llm, self.llm_with_tools)
             
             # Create memory checkpointer in the controller
-            logger.info("Creating memory checkpointer...")
             self.memory = InMemorySaver()
             # Compile the graph with memory checkpointer
-            logger.info("Compiling graph...")
             self.graph = self.chat_manager.graph.compile(checkpointer=self.memory)
-            logger.info("VoiceGraphController initialized successfully")
             
         except Exception as e:
-            logger.error(f"Failed to initialize VoiceGraphController: {e}")
-            logger.error(f"Error type: {type(e)}")
-            import traceback
-            logger.error(f"Full traceback: {traceback.format_exc()}")
             raise
     
     def process_text_input_stream(self, text: str, session_id: str = None, user_id: str = "public"):
@@ -66,7 +50,6 @@ class VoiceGraphController:
             if not session_id:
                 import uuid
                 session_id = str(uuid.uuid4())
-                logger.info(f"Generated new session ID: {session_id}")
             
             
             
@@ -83,7 +66,6 @@ class VoiceGraphController:
             )
             
             # Use LangGraph streaming instead of direct LLM calls
-            logger.info(f"Starting LangGraph streaming for session {session_id}")
             _thread_id = f"{user_id}_{session_id}"
             final_state_data = None
             streaming_complete = False  # Flag to track if streaming completed successfully
@@ -162,8 +144,7 @@ class VoiceGraphController:
                 
                 # Handle completion detection and final state
                 elif stream_mode == "updates":
-                    # Log all update chunks to debug
-                    logger.info(f"Update chunk received: {chunk}")
+                    # Handle update chunks
                     
                     # Check for final response from any node
                     if isinstance(chunk, dict):
@@ -173,7 +154,6 @@ class VoiceGraphController:
                             if isinstance(output_data, dict) and "final_response" in output_data:
                                 final_response = output_data.get("final_response", "")
                                 if final_response:
-                                    logger.info(f"Found final response in output: {len(final_response)} characters")
                                     streaming_complete = True  # Mark streaming as complete
                                     
                             # Parse tool results into structured state data
@@ -252,7 +232,6 @@ class VoiceGraphController:
             
             # Fallback: Only run if streaming didn't complete successfully
             if not streaming_complete:
-                logger.info("Streaming did not complete, using fallback mechanism")
                 try:
                     # Get the final state from the graph
                     final_state = self.graph.invoke(
@@ -263,7 +242,6 @@ class VoiceGraphController:
                     # Check for human intervention first
                     intervention_response = self._check_for_human_intervention(final_state)
                     if intervention_response:
-                        logger.info(f"Fallback: Human intervention required: {intervention_response.get('intervention_type')}")
                         
                         # Parse tool results into structured state data
                         tool_results = final_state.get("tool_results", [])
@@ -289,7 +267,6 @@ class VoiceGraphController:
                                 final_response = messages[-1].content
                         
                         if final_response:
-                            logger.info(f"Fallback: Yielding complete response: {len(final_response)} characters")
                             
                             # Parse tool results into structured state data
                             tool_results = final_state.get("tool_results", [])
@@ -310,14 +287,12 @@ class VoiceGraphController:
                                 },
                             }
                         else:
-                            logger.warning("Fallback: No final response found")
                             yield {
                                 "type": "complete",
                                 "response": "No response generated",
                                 "metadata": {"conversation_id": _thread_id},
                             }
                 except Exception as fallback_error:
-                    logger.error(f"Fallback error: {fallback_error}")
                     # Always send error response if fallback fails
                     yield {
                         "type": "complete",
@@ -325,14 +300,9 @@ class VoiceGraphController:
                         "metadata": {"conversation_id": _thread_id},
                     }
             else:
-                logger.info("Streaming completed successfully, no fallback needed")
+                pass
                     
         except Exception as e:
-            logger.error(f"Error in ask_question_with_langgraph_stream: {e}")
-            logger.error(f"Error type: {type(e)}")
-            logger.error(f"Error location: {e.__traceback__.tb_frame.f_code.co_filename}:{e.__traceback__.tb_lineno}")
-            import traceback
-            logger.error(f"Full traceback: {traceback.format_exc()}")
             yield {
                 "type": "error",
                 "message": str(e), "metadata": {"conversation_id": _thread_id},
@@ -378,9 +348,8 @@ class VoiceGraphController:
             # Clear the checkpoint for this thread
             if hasattr(self.memory, 'clear'):
                 self.memory.clear(thread_id)
-                logger.info(f"Cleared memory for session {session_id}")
             else:
-                logger.warning("Memory saver does not support clearing individual sessions")
+                pass
         except Exception as e:
-            logger.error(f"Failed to clear memory for session {session_id}: {e}")
+            pass
     
