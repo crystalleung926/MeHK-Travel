@@ -5,7 +5,7 @@ services:
     build:
       context: .
     image: aws-hackathon-backend:latest
-    container_name: aws-hackathon-backend-prod
+    container_name: aws-hackathon-backend
     ports:
       - "5001:5001"
     volumes:
@@ -13,7 +13,6 @@ services:
       - ./uploads:/app/uploads
     environment:
       - PYTHONUNBUFFERED=1
-      - FLASK_ENV=production
     env_file:
       - .env.prod
     networks:
