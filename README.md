@@ -1,4 +1,4 @@
-# 🌟 MegaAI - AI-Powered Travel Assistant
+# 🌟 MeHK - AI-Powered Travel Assistant
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-mega--ai.florza.io-blue?style=for-the-badge&logo=globe)](https://mega-ai.florza.io)
 [![Tech Stack](https://img.shields.io/badge/Tech%20Stack-React%20%7C%20Python%20%7C%20AWS-orange?style=for-the-badge)]()
