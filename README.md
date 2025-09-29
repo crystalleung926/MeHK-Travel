@@ -45,6 +45,7 @@
 ### Backend
 - **Python Flask** with async support
 - **Google Cloud APIs** (Speech-to-Text, Text-to-Speech, Places)
+- **Hong Kong Government Weather API** for accurate local weather data
 - **Milvus Vector Database** for AI embeddings
 - **PostgreSQL** for data persistence
 
@@ -81,7 +82,7 @@
 
 2. **Set up environment variables**
    ```bash
-   cp backend/env.example backend/.env
+   cp backend/env.example backend/.env.dev or .env.prod
    cp frontend/env.example frontend/.env
    # Edit the .env files with your API keys
    ```
@@ -92,14 +93,13 @@
    ```
 
 4. **Access the application**
-   - Frontend: http://localhost:3000
-   - Backend API: http://localhost:5000
+   - Frontend: http://localhost:5173
+   - Backend API: http://localhost:5001
 
 ### Required API Keys
-- Google Cloud Speech-to-Text API
 - Google Cloud Text-to-Speech API
 - Google Maps API
-- OpenWeatherMap API
+- Hong Kong Government Weather API
 
 ---
 
@@ -150,7 +150,7 @@ MegaAI is designed with mobile users in mind:
 
 - **Feedback Welcome**: We appreciate bug reports and feature suggestions
 - **Code Contributions**: Limited during hackathon period
-- **Post-Hackathon**: Repository will transition to private for business development
+- **Post-Hackathon**: Repository will transition to private
 
 For collaboration opportunities, please contact the project maintainers directly.
 
@@ -158,10 +158,8 @@ For collaboration opportunities, please contact the project maintainers directly
 
 ## 📄 License & Usage
 
-**⚠️ Important Notice:** This project is currently public for hackathon purposes only. This is a business project and the codebase is proprietary.
+**⚠️ Important Notice:** This project is currently public for hackathon purposes only. The codebase is proprietary.
 
-- **Hackathon Period**: Public access for AWS AI Hackathon 2024
-- **Post-Hackathon**: Repository will be made private
 - **Commercial Use**: Not permitted without explicit authorization
 - **Code Usage**: For demonstration and evaluation purposes only
 
@@ -171,12 +169,12 @@ For licensing inquiries or business partnerships, please contact the project mai
 
 ## 🙏 Acknowledgments
 
-- **AWS AI Hackathon 2024** for providing the platform to showcase this project
+
 - **Google Cloud Platform** for AI and mapping services
-- **OpenWeatherMap** for weather data
+- **Hong Kong Government** for providing accurate local weather data
 - **Hong Kong Tourism Board** for local event data
 - **Development Team** for delivering this comprehensive solution in just 3 weeks
-- **Hackathon Community** for feedback and suggestions
+
 
 ---
 
