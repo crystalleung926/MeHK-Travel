@@ -4,6 +4,9 @@
     "subtitle": "Smart Travel Assistant"
   },
   "navigation": {
+    "home": "Home",
+    "about": "About",
+    "voiceChat": "Voice Chat",
     "discover": "Discover Events",
     "events": "Events",
     "search": "Search Events", 
@@ -79,7 +82,7 @@
     "title": "Weather Center",
     "currentWeather": "Current Weather",
     "forecast": "Weather Forecast",
-    "hourlyForecast": "Hourly Forecast",
+    "hourlyForecast": "2 Hour Forecast",
     "weeklyForecast": "Weekly Forecast",
     "riskStrategy": "Risk Strategy",
     "temperature": "Temperature",
@@ -147,11 +150,53 @@
       }
     }
   },
+  "permissions": {
+    "microphone": {
+      "title": "Microphone permission needed",
+      "description": "We use your microphone to transcribe your voice so you can speak your requests.",
+      "howToAllow": "How to allow:"
+    },
+    "location": {
+      "title": "Location permission needed",
+      "description": "We use your location to center the map and calculate routes around you.",
+      "howToAllow": "How to allow:"
+    },
+    "cancel": "Cancel",
+    "approveContinue": "Approve & Continue",
+    "close": "Close"
+  },
   "language": {
     "switch": "Switch Language",
     "traditionalChinese": "繁體中文",
     "simplifiedChinese": "简体中文", 
     "english": "English"
+  },
+  "aiRouter": {
+    "title": "AI Router",
+    "howCanIHelp": "How can I help you today?",
+    "options": {
+      "imLost": {
+        "title": "I'm Lost",
+        "description": "Find nearest MTR station"
+      },
+      "findFood": {
+        "title": "Find Food",
+        "description": "Restaurants nearby"
+      },
+      "accessibilityHelp": {
+        "title": "Accessibility Help",
+        "description": "Covered routes, lifts, luggage"
+      },
+      "emergency": {
+        "title": "Emergency",
+        "description": "Hospital or police"
+      },
+      "getDirections": {
+        "title": "Get Directions",
+        "description": "Navigate to a place"
+      }
+    },
+    "voicePrompt": "Tap the mic button to start speaking"
   },
   "map": {
     "title": "Map & Routes",
@@ -167,7 +212,10 @@
     "showAccessibility": "Enable Accessibility Mode",
     "luggageStorage": "Luggage Storage",
     "hideLuggageStorage": "Hide Luggage Storage",
-    "showLuggageStorage": "Show Luggage Storage"
+    "showLuggageStorage": "Show Luggage Storage",
+    "terms": "Terms",
+    "mapError": "Map Error",
+    "hawParVilla": "Haw Par Villa"
   },
   "itinerary": {
     "title": "Itinerary",
@@ -178,7 +226,10 @@
     "addActivity": "Click + button to add activity",
     "addToItinerary": "Add to Itinerary",
     "addedToItinerary": "Added to Itinerary",
-    "route": "Trip Route"
+    "route": "Trip Route",
+    "viewItinerary": "View Itinerary",
+    "activities": "Activities",
+    "noActivities": "No Activities"
   },
   "eventModal": {
     "title": "Add Event",
@@ -197,7 +248,9 @@
   "eventCard": {
     "addToSchedule": "Add to Schedule",
     "weatherRiskLow": "Weather Risk: Low",
-    "weatherRiskMedium": "Weather Risk: Medium"
+    "weatherRiskMedium": "Weather Risk: Medium",
+    "visitEventWebsite": "Visit event website",
+    "description": "Description:"
   },
   "exploration": {
     "title": "Smart Hong Kong, Infinite Exploration",

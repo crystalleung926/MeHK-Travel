@@ -1,7 +1,9 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 
 export function Navigation() {
   const location = useLocation()
+  const { t } = useTranslation()
 
   const isActive = (path: string) => {
     return location.pathname === path
@@ -28,7 +30,7 @@ export function Navigation() {
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                 }`}
               >
-                Home
+                {t('navigation.home')}
               </Link>
               
               <Link
@@ -39,7 +41,7 @@ export function Navigation() {
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                 }`}
               >
-                About
+                {t('navigation.about')}
               </Link>
               
               <Link
@@ -50,7 +52,7 @@ export function Navigation() {
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                 }`}
               >
-                Voice Chat
+                {t('navigation.voiceChat')}
               </Link>
               
               <Link
@@ -61,7 +63,7 @@ export function Navigation() {
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                 }`}
               >
-                AI Planner
+                {t('navigation.aiPlanner')}
               </Link>
             </div>
           </div>

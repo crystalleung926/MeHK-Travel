@@ -156,3 +156,5 @@ def local_search():
             'error': 'Local search failed',
             'message': str(e)
         }), 500
+
+

@@ -2,13 +2,13 @@ import React from 'react';
 import { Wind, Droplets, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-// Import 3D Weather Icons
-import sunIcon from '../../assets/3d Weather Icons/sun.png';
-import cloudsIcon from '../../assets/3d Weather Icons/clouds.png';
-import sunCloudsIcon from '../../assets/3d Weather Icons/sun-clouds.png';
-import sunCloudsRainIcon from '../../assets/3d Weather Icons/sun-clouds-rain.png';
-import cloudsSnowIcon from '../../assets/3d Weather Icons/clouds-snow.png';
-import lightningIcon from '../../assets/3d Weather Icons/lightning.png';
+// Weather icon paths from public folder
+const sunIcon = '/weather-icons/sun.png';
+const cloudsIcon = '/weather-icons/clouds.png';
+const sunCloudsIcon = '/weather-icons/sun-clouds.png';
+const sunCloudsRainIcon = '/weather-icons/sun-clouds-rain.png';
+const cloudsSnowIcon = '/weather-icons/clouds-snow.png';
+const lightningIcon = '/weather-icons/lightning.png';
 
 interface WeatherData {
   temperature: number;

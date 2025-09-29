@@ -4,6 +4,9 @@
     "subtitle": "智能旅遊助手"
   },
   "navigation": {
+    "home": "首頁",
+    "about": "關於",
+    "voiceChat": "語音聊天",
     "discover": "探索活動",
     "events": "活動",
     "search": "搜尋活動", 
@@ -79,7 +82,7 @@
     "title": "天氣中心",
     "currentWeather": "目前天氣",
     "forecast": "天氣預報",
-    "hourlyForecast": "小時預報",
+    "hourlyForecast": "2小時預報",
     "weeklyForecast": "週預報",
     "riskStrategy": "風險策略",
     "temperature": "溫度",
@@ -147,11 +150,53 @@
       }
     }
   },
+  "permissions": {
+    "microphone": {
+      "title": "需要麥克風權限",
+      "description": "我們使用您的麥克風來轉錄您的語音，以便您可以通過語音提出請求。",
+      "howToAllow": "如何允許："
+    },
+    "location": {
+      "title": "需要位置權限",
+      "description": "我們使用您的位置來居中地圖並計算您周圍的路線。",
+      "howToAllow": "如何允許："
+    },
+    "cancel": "取消",
+    "approveContinue": "批准並繼續",
+    "close": "關閉"
+  },
   "language": {
     "switch": "切換語言",
     "traditionalChinese": "繁體中文",
     "simplifiedChinese": "簡體中文", 
     "english": "English"
+  },
+  "aiRouter": {
+    "title": "AI 導航",
+    "howCanIHelp": "今天我能為您做些什麼？",
+    "options": {
+      "imLost": {
+        "title": "我迷路了",
+        "description": "尋找最近的地鐵站"
+      },
+      "findFood": {
+        "title": "尋找美食",
+        "description": "附近餐廳"
+      },
+      "accessibilityHelp": {
+        "title": "無障礙幫助",
+        "description": "有蓋路線、電梯、行李"
+      },
+      "emergency": {
+        "title": "緊急情況",
+        "description": "醫院或警察"
+      },
+      "getDirections": {
+        "title": "獲取路線",
+        "description": "導航到某個地方"
+      }
+    },
+    "voicePrompt": "點擊麥克風按鈕開始說話"
   },
   "map": {
     "title": "地圖與路線",
@@ -167,7 +212,10 @@
     "showAccessibility": "開啟無障礙模式",
     "luggageStorage": "行李寄存點",
     "hideLuggageStorage": "隱藏行李寄存點",
-    "showLuggageStorage": "顯示行李寄存點"
+    "showLuggageStorage": "顯示行李寄存點",
+    "terms": "條款",
+    "mapError": "地圖錯誤",
+    "hawParVilla": "虎豹別墅"
   },
   "itinerary": {
     "title": "行程",
@@ -178,7 +226,10 @@
     "addActivity": "點擊 + 按鈕添加活動",
     "addToItinerary": "加入行程",
     "addedToItinerary": "已加入行程",
-    "route": "行程路線"
+    "route": "行程路線",
+    "viewItinerary": "查看行程",
+    "activities": "活動",
+    "noActivities": "暫無活動"
   },
   "eventModal": {
     "title": "新增活動",
@@ -197,7 +248,9 @@
   "eventCard": {
     "addToSchedule": "加入行程",
     "weatherRiskLow": "天氣風險:低",
-    "weatherRiskMedium": "天氣風險:中"
+    "weatherRiskMedium": "天氣風險:中",
+    "visitEventWebsite": "訪問活動網站",
+    "description": "描述："
   },
   "exploration": {
     "title": "智慧香港，無限探索",

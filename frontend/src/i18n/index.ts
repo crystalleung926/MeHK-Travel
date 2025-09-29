@@ -30,11 +30,20 @@ i18n
     detection: {
       order: ['localStorage', 'navigator', 'htmlTag'],
       caches: ['localStorage'],
+      lookupLocalStorage: 'i18nextLng',
     },
 
     interpolation: {
       escapeValue: false, // React already does escaping
     },
+
+    // Ensure language is properly set on initialization
+    initImmediate: false,
   });
+
+// Ensure the language is properly set after initialization
+i18n.on('initialized', () => {
+  console.log('i18n initialized with language:', i18n.language);
+});
 
 export default i18n;

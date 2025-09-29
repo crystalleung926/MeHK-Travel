@@ -4,6 +4,8 @@ from google.cloud import speech_v1
 from google.cloud import texttospeech_v1
 import io
 import json
+import re
+import unicodedata
 
 
 class GoogleClient:
@@ -225,6 +227,40 @@ class GoogleClient:
             print(f"Speech-to-text API error: {e}")
             return ""
     
+    def _clean_text_for_tts(self, text: str) -> str:
+        """
+        Clean text for text-to-speech by removing emojis and malformed Unicode characters
+        
+        Args:
+            text: Input text that may contain emojis or malformed Unicode
+            
+        Returns:
+            Cleaned text safe for TTS
+        """
+        if not text:
+            return ""
+        
+        try:
+            # Remove emojis and other non-text characters
+            # Keep only letters, numbers, spaces, punctuation, and basic symbols
+            cleaned_text = re.sub(r'[^\w\s.,!?;:()\-"\']', ' ', text)
+            
+            # Remove multiple spaces
+            cleaned_text = re.sub(r'\s+', ' ', cleaned_text)
+            
+            # Remove any remaining malformed Unicode characters
+            cleaned_text = cleaned_text.encode('utf-8', errors='ignore').decode('utf-8')
+            
+            # Normalize Unicode characters
+            cleaned_text = unicodedata.normalize('NFKC', cleaned_text)
+            
+            return cleaned_text.strip()
+            
+        except Exception as e:
+            print(f"Error cleaning text for TTS: {e}")
+            # Fallback: return basic ASCII characters only
+            return re.sub(r'[^\x00-\x7F]', ' ', text).strip()
+    
     def text_to_speech(self, text: str, language_code: str = "en-US") -> Optional[bytes]:
         """
         Convert text to speech using Google Text-to-Speech v1 API
@@ -240,6 +276,13 @@ class GoogleClient:
             return None
             
         try:
+            # Clean the text to remove emojis and malformed Unicode characters
+            cleaned_text = self._clean_text_for_tts(text)
+            
+            if not cleaned_text:
+                print("Warning: Text became empty after cleaning")
+                return None
+            
             # Create voice configuration for the specified language
             voice = texttospeech_v1.VoiceSelectionParams()
             voice.language_code = language_code
@@ -262,7 +305,7 @@ class GoogleClient:
                 voice.ssml_gender = texttospeech_v1.SsmlVoiceGender.NEUTRAL
             
             # Synthesize speech using v1 API
-            synthesis_input = texttospeech_v1.SynthesisInput(text=text)
+            synthesis_input = texttospeech_v1.SynthesisInput(text=cleaned_text)
             response = self.tts_client.synthesize_speech(
                 input=synthesis_input,
                 voice=voice,

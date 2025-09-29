@@ -601,6 +601,82 @@ body {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
+/* Weather Details Card */
+.weather-details-card {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  border-radius: 16px;
+  padding: 20px;
+  margin: 20px 0;
+  display: flex;
+  justify-content: space-around;
+  gap: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  width: 100%;
+}
+
+.weather-details-card .weather-detail-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.weather-details-card .detail-text-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+
+.weather-details-card .detail-label {
+  font-size: 0.75rem;
+  opacity: 0.8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  text-align: center;
+  line-height: 1.2;
+  margin-bottom: 2px;
+}
+
+.weather-details-card .detail-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+
+.weather-details-card .detail-icon-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  margin-bottom: 4px;
+}
+
+.weather-details-card .detail-icon {
+  font-size: 1.2rem;
+  opacity: 0.9;
+}
+
+.weather-details-card .detail-label {
+  font-size: 0.75rem;
+  opacity: 0.8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.weather-details-card .detail-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+
 /* Section Titles */
 .section-title {
   font-size: 1rem;
@@ -905,6 +981,30 @@ body {
     margin-top: 15px;
   }
   
+  .weather-details-card {
+    margin: 15px 0 20px;
+    padding: 15px;
+    gap: 15px;
+    width: 100%;
+  }
+  
+  .weather-details-card .detail-icon-container {
+    width: 35px;
+    height: 35px;
+  }
+  
+  .weather-details-card .detail-icon {
+    font-size: 1rem;
+  }
+  
+  .weather-details-card .detail-label {
+    font-size: 0.7rem;
+  }
+  
+  .weather-details-card .detail-value {
+    font-size: 1rem;
+  }
+  
   .detail-icon {
     font-size: 1.3rem;
   }
@@ -1028,6 +1128,15 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 0; /* Allow content to shrink */
+  padding-top: 81px; /* Space for fixed AppBar - reduced for desktop */
+}
+
+/* Mobile-specific padding adjustments */
+@media (max-width: 767px) {
+  .main-content {
+    padding-top: 80px; /* More space for AppBar on mobile */
+    padding-bottom: 80px; /* Space for fixed BottomNavigation on mobile only */
+  }
 }
 
 /* Bottom Navigation - Takes fixed space at bottom */

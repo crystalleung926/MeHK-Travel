@@ -39,7 +39,7 @@ const AppBar: React.FC = () => {
 
 
   return (
-    <div className="bg-white shadow-lg border-b border-pink-200 p-4 z-10">
+    <div className="fixed top-0 left-0 right-0 bg-white shadow-lg border-b border-pink-200 p-4 z-50">
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-3">
           <div className="w-10 h-10 rounded-lg overflow-hidden">
@@ -60,6 +60,14 @@ const AppBar: React.FC = () => {
         {/* Desktop Controls */}
         {!isMobile && (
           <div className="flex items-center space-x-4">
+            <LanguageSwitcher />
+            <HamburgerMenu />
+          </div>
+        )}
+        
+        {/* Mobile Controls */}
+        {isMobile && (
+          <div className="flex items-center space-x-2">
             <LanguageSwitcher />
             <HamburgerMenu />
           </div>

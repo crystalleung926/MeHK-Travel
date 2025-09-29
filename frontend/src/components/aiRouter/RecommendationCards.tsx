@@ -1,5 +1,6 @@
 import React from 'react';
 import { Navigation, Utensils, Train, Hospital, Umbrella, Accessibility } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useAIRouterStore } from '../../stores/aiRouterStore';
 
 interface RecommendationCard {
@@ -19,44 +20,45 @@ const RecommendationCards: React.FC<RecommendationCardsProps> = ({
   className = ''
 }) => {
   const { handleAIQuery } = useAIRouterStore();
+  const { t } = useTranslation();
 
   const recommendationCards: RecommendationCard[] = [
     {
       id: 'lost',
-      title: 'I\'m Lost',
-      description: 'Find nearest MTR station',
+      title: t('aiRouter.options.imLost.title'),
+      description: t('aiRouter.options.imLost.description'),
       icon: <Train className="w-6 h-6" />,
       prompt: 'I\'m lost and need to find the nearest MTR station. Please help me get there.',
       color: 'bg-red-50 border-red-200 text-red-800 hover:bg-red-100'
     },
     {
       id: 'food',
-      title: 'Find Food',
-      description: 'Restaurants nearby',
+      title: t('aiRouter.options.findFood.title'),
+      description: t('aiRouter.options.findFood.description'),
       icon: <Utensils className="w-6 h-6" />,
       prompt: 'I want to eat hamburger, where can I go near my location?',
       color: 'bg-orange-50 border-orange-200 text-orange-800 hover:bg-orange-100'
     },
     {
       id: 'accessibility',
-      title: 'Accessibility Help',
-      description: 'Covered routes, lifts, luggage',
+      title: t('aiRouter.options.accessibilityHelp.title'),
+      description: t('aiRouter.options.accessibilityHelp.description'),
       icon: <Accessibility className="w-6 h-6" />,
       prompt: 'I need accessibility help. Please find covered routes for rainy weather, places with lifts to cross roads, and luggage storage facilities near my location.',
       color: 'bg-purple-50 border-purple-200 text-purple-800 hover:bg-purple-100'
     },
     {
       id: 'emergency',
-      title: 'Emergency',
-      description: 'Hospital or police',
+      title: t('aiRouter.options.emergency.title'),
+      description: t('aiRouter.options.emergency.description'),
       icon: <Hospital className="w-6 h-6" />,
       prompt: 'I need emergency help. Please find the nearest hospital.',
       color: 'bg-red-50 border-red-200 text-red-800 hover:bg-red-100'
     },
     {
       id: 'directions',
-      title: 'Get Directions',
-      description: 'Navigate to a place',
+      title: t('aiRouter.options.getDirections.title'),
+      description: t('aiRouter.options.getDirections.description'),
       icon: <Navigation className="w-6 h-6" />,
       prompt: 'I need directions to Central MTR station from my current location.',
       color: 'bg-blue-50 border-blue-200 text-blue-800 hover:bg-blue-100'

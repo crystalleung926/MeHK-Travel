@@ -260,7 +260,6 @@ def get_two_hour_rainfall():
         current_app.logger.error(f"Get 2-hour rainfall outlook error: {e}")
         return FlaskResponse.internal_error(f"Failed to get 2-hour rainfall outlook: {str(e)}")
 
-
 @weather_bp.route('/insights', methods=['GET'])
 def get_weather_insights():
     """Return cached AI insights (warning summaries and strategies)."""

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import {
   BrowserRouter as Router,
   Routes,
@@ -32,28 +32,30 @@ const App: React.FC = () => {
   }, []);
 
   return (
-    <Router>
-      <div className="app">
-        <div className="app-layout">
-          <AppBar />
-          <div className="main-content">
-            <Routes>
-              <Route path="/" element={<Navigate to="/discover" replace />} />
-              <Route path="/discover" element={<ExplorationLandingPage />} />
-              <Route path="/events" element={<Discover />} />
-              <Route path="/event/:id" element={<EventDetail />} />
-              <Route path="/itinerary" element={<Itinerary />} />
-              <Route path="/weather" element={<WeatherCenter />} />
-              <Route path="/ai-planner" element={<AIPlannerPage />} />
-              <Route path="/ai-router" element={<AIRouterPage />} />
-              {/* <Route path="/settings" element={<Settings />} />
-              <Route path="/onboarding" element={<Onboarding />} /> */}
-            </Routes>
+    <Suspense fallback={<div>Loading...</div>}>
+      <Router>
+        <div className="app">
+          <div className="app-layout">
+            <AppBar />
+            <div className="main-content">
+              <Routes>
+                <Route path="/" element={<Navigate to="/discover" replace />} />
+                <Route path="/discover" element={<ExplorationLandingPage />} />
+                <Route path="/events" element={<Discover />} />
+                <Route path="/event/:id" element={<EventDetail />} />
+                <Route path="/itinerary" element={<Itinerary />} />
+                <Route path="/weather" element={<WeatherCenter />} />
+                <Route path="/ai-planner" element={<AIPlannerPage />} />
+                <Route path="/ai-router" element={<AIRouterPage />} />
+                {/* <Route path="/settings" element={<Settings />} />
+                <Route path="/onboarding" element={<Onboarding />} /> */}
+              </Routes>
+            </div>
+            {isMobile && <BottomNavigation />}
           </div>
-          {isMobile && <BottomNavigation />}
         </div>
-      </div>
-    </Router>
+      </Router>
+    </Suspense>
   );
 };
 

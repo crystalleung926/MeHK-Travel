@@ -5,14 +5,14 @@ services:
     image: aws-hackathon-frontend:latest
     container_name: aws-hackathon-frontend
     ports:
-      - "5173:8080"
+      - "5173:8080"   # Use port 5173 as requested
     networks:
-      - app_net
+      - hackathon-aws-network
 
 networks:
-  app_net:
+  hackathon-aws-network:
     external: true
-    name: dataset_app_net
+    
 
 
 

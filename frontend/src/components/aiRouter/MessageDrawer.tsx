@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, X, MessageSquare, ChevronDown } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useAIRouterStore } from '../../stores/aiRouterStore';
 import RecommendationCards from './RecommendationCards';
 import PlaceCards from './PlaceCards';
@@ -15,6 +16,7 @@ const MessageDrawer: React.FC<MessageDrawerProps> = ({
   className = '',
   defaultOpen = true
 }) => {
+  const { t } = useTranslation();
   const {
     transcript,
     isProcessing,
@@ -81,18 +83,13 @@ const MessageDrawer: React.FC<MessageDrawerProps> = ({
         )}
         
         {/* Bottom Sheet */}
-        <div className={`fixed bottom-0 left-0 right-0 z-50 transition-transform duration-300 ${
+        <div className={`fixed bottom-20 left-0 right-0 z-50 transition-transform duration-300 ${
           isOpen ? 'translate-y-0' : 'translate-y-full'
         }`}>
-          <div className="bg-white rounded-t-2xl shadow-2xl max-h-[80vh] overflow-hidden">
-            {/* Handle */}
-            <div className="flex justify-center p-2">
-              <div className="w-12 h-1 bg-gray-300 rounded-full"></div>
-            </div>
-            
+          <div className="bg-white rounded-t-2xl shadow-2xl h-[calc(100vh-120px)] overflow-hidden flex flex-col">
             {/* Header */}
-            <div className="flex justify-between items-center px-4 pb-2 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-800">AI Router</h2>
+            <div className="flex justify-between items-center px-4 py-3 border-b border-gray-200 flex-shrink-0">
+              <h2 className="text-lg font-semibold text-gray-800">{t('aiRouter.title')}</h2>
               <button
                 onClick={() => setIsOpen(false)}
                 className="p-2 hover:bg-gray-100 rounded-full transition-colors"
@@ -102,11 +99,11 @@ const MessageDrawer: React.FC<MessageDrawerProps> = ({
             </div>
 
             {/* Content - Scrollable */}
-            <div className="overflow-y-auto p-4 max-h-[60vh]">
+            <div className="flex-1 overflow-y-auto p-4">
               {showQuickHelp ? (
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold text-gray-800 text-center">
-                    How can I help you today?
+                    {t('aiRouter.howCanIHelp')}
                   </h3>
                   <RecommendationCards />
                 </div>
@@ -153,6 +150,13 @@ const MessageDrawer: React.FC<MessageDrawerProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Footer */}
+            <div className="px-4 py-3 border-t border-gray-200 bg-gradient-to-r from-pink-50 to-purple-50 flex-shrink-0">
+              <div className="text-xs text-gray-500 text-center">
+                {t('aiRouter.voicePrompt')}
+              </div>
+            </div>
           </div>
         </div>
       </>
@@ -183,7 +187,7 @@ const MessageDrawer: React.FC<MessageDrawerProps> = ({
           <div className="h-full flex flex-col">
             {/* Header with Right Side Close Button */}
             <div className="flex justify-between items-center p-4 border-b border-gray-200 bg-gradient-to-r from-pink-50 to-purple-50">
-              <h2 className="text-lg font-semibold text-gray-800">AI Router</h2>
+              <h2 className="text-lg font-semibold text-gray-800">{t('aiRouter.title')}</h2>
               <button
                 onClick={minimizeDrawer}
                 className="bg-gradient-to-r from-pink-500 to-purple-500 p-2 hover:from-pink-600 hover:to-purple-600 rounded-full transition-all duration-300 transform hover:scale-110 shadow-lg"
@@ -197,7 +201,7 @@ const MessageDrawer: React.FC<MessageDrawerProps> = ({
               {showQuickHelp ? (
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold text-gray-800 text-center">
-                    How can I help you today?
+                    {t('aiRouter.howCanIHelp')}
                   </h3>
                   <RecommendationCards />
                 </div>
@@ -248,7 +252,7 @@ const MessageDrawer: React.FC<MessageDrawerProps> = ({
             {/* Footer */}
             <div className="p-4 border-t border-gray-200 bg-gradient-to-r from-pink-50 to-purple-50">
               <div className="text-xs text-gray-500 text-center">
-                Tap the mic button to start speaking
+                {t('aiRouter.voicePrompt')}
               </div>
             </div>
           </div>

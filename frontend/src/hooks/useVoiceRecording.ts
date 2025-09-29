@@ -1,9 +1,12 @@
 /**
  * Custom hook for voice recording and speech recognition
  * Handles Web Speech API and Google Text-to-Speech
+ * Automatically adapts to current i18n language
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import { getVoiceLanguageConfig, getSpeechRecognitionLanguage, getTextToSpeechLanguage } from '../utils/voiceLanguageMapping';
 
 interface VoiceRecordingOptions {
   language?: string;
@@ -33,11 +36,17 @@ export const useVoiceRecording = (
   options: VoiceRecordingOptions = {},
   onTranscript?: (transcript: string) => void
 ): VoiceRecordingReturn => {
+  const { i18n } = useTranslation();
   const {
-    language = 'en-US',
+    language, // This will be overridden by i18n language
     continuous = false,
     interimResults = false
   } = options;
+
+  // Get voice language configuration based on current i18n language
+  const voiceConfig = getVoiceLanguageConfig(i18n.language);
+  const speechRecognitionLanguage = getSpeechRecognitionLanguage(i18n.language);
+  const textToSpeechLanguage = getTextToSpeechLanguage(i18n.language);
 
   // State
   const [isRecording, setIsRecording] = useState(false);
@@ -63,7 +72,7 @@ export const useVoiceRecording = (
       const recognition = new SpeechRecognition();
       recognition.continuous = continuous;
       recognition.interimResults = interimResults;
-      recognition.lang = language;
+      recognition.lang = speechRecognitionLanguage; // Use i18n-based language
 
       recognition.onstart = () => {
         console.log('🎤 Speech recognition started');
@@ -106,7 +115,8 @@ export const useVoiceRecording = (
       // Load voices
       const loadVoices = () => {
         const voices = window.speechSynthesis.getVoices();
-       
+        console.log(`🔊 Available voices for ${textToSpeechLanguage}:`, 
+          voices.filter(v => v.lang.startsWith(textToSpeechLanguage.split('-')[0])));
       };
 
       // Voices might not be loaded immediately
@@ -116,7 +126,7 @@ export const useVoiceRecording = (
         window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
       }
     }
-  }, [language, continuous, interimResults, onTranscript]);
+  }, [speechRecognitionLanguage, textToSpeechLanguage, continuous, interimResults, onTranscript]);
 
   // Start recording
   const startRecording = useCallback(() => {
@@ -161,25 +171,32 @@ export const useVoiceRecording = (
     utterance.rate = options.rate ?? 0.9;
     utterance.pitch = options.pitch ?? 1;
     utterance.volume = options.volume ?? 0.8;
+    utterance.lang = textToSpeechLanguage; // Use i18n-based language
 
-    // Try to use a preferred voice
+    // Try to use a preferred voice for the current language
     if (options.voice) {
       utterance.voice = options.voice;
     } else {
       const voices = window.speechSynthesis.getVoices();
       
-      // Prefer female voices or specific high-quality voices
-      const preferredVoice = voices.find(voice => 
-        voice.name.includes('Female') || 
-        voice.name.includes('Samantha') ||
-        voice.name.includes('Karen') ||
-        voice.name.includes('Moira') ||
-        voice.name.includes('Google') ||
-        voice.lang.startsWith('en')
-      );
+      // Find the best voice for the current language
+      const languagePrefix = textToSpeechLanguage.split('-')[0];
+      const preferredVoice = voices.find(voice => {
+        const voiceLangPrefix = voice.lang.split('-')[0];
+        return voiceLangPrefix === languagePrefix && (
+          voice.name.includes('Female') || 
+          voice.name.includes('Samantha') ||
+          voice.name.includes('Karen') ||
+          voice.name.includes('Moira') ||
+          voice.name.includes('Google') ||
+          voice.name.includes('Wavenet') ||
+          voice.name.includes('Standard')
+        );
+      }) || voices.find(voice => voice.lang.startsWith(languagePrefix));
 
       if (preferredVoice) {
         utterance.voice = preferredVoice;
+        console.log(`🔊 Using voice: ${preferredVoice.name} (${preferredVoice.lang})`);
       }
     }
 

@@ -130,7 +130,7 @@ const WeatherCenter: React.FC = () => {
     };
     
     const mappedIcon = iconMap[iconName.toLowerCase()] || 'sun';
-    return `/src/assets/3d Weather Icons/${mappedIcon}.png`;
+    return `/weather-icons/${mappedIcon}.png`;
   };
 
   // Helper function to determine if it's night time
@@ -316,6 +316,16 @@ const WeatherCenter: React.FC = () => {
         console.log('⚠️ Warnings Data:', warnings);
         console.log('📅 Forecast Data:', forecast);
         console.log('📅 rainfall2h Data:', rainfall2h);
+        
+        // Debug forecast data structure
+        if (forecast && forecast.length > 0) {
+          console.log('📊 First forecast item:', forecast[0]);
+          console.log('📊 Forecast data keys:', Object.keys(forecast[0] || {}));
+        }
+        
+        // Debug rainfall data structure
+        console.log('🌧️ Rainfall data summary:', rainfall2h?.summary);
+        console.log('🌧️ Recent rainfall observations:', rainfall2h?.recent_past_hour);
 
         // support multiple possible shapes from backend
         setCurrentWeather(
@@ -327,10 +337,27 @@ const WeatherCenter: React.FC = () => {
             uvIndex: weather.uv_index || 0,
           }
         );
+        
+        const now = new Date();
+        // Convert to Hong Kong timezone for consistency with backend
+        const hkTime = new Date(now.toLocaleString("en-US", {timeZone: "Asia/Hong_Kong"}));
+        const fmt = (d: Date) => {
+          const hour = d.getHours();
+          const minute = d.getMinutes();
+          if (minute === 0) {
+            return hour === 0 ? '12AM' : hour < 12 ? `${hour}AM` : hour === 12 ? '12PM' : `${hour-12}PM`;
+          }
+          return `${hour.toString().padStart(2,'0')}:${minute.toString().padStart(2,'0')}`;
+        };
 
-        // Derive next 2 hours rain chance from PSR and recent observations
+        const tempBase = toOneDecimal(weather.temperature) || 0;
+
+        // Process rainfall data for hourly forecast display
+        const entries: HourlyForecastItem[] = [];
+        
+        // Extract rain probability from rainfall data
         const psr = (rainfall2h?.summary?.psr_today || '').toLowerCase();
-        const psrMap: Record<string, number> = {
+        const psrMap: { [key: string]: number } = {
           'high': 80,
           'medium high': 65,
           'medium': 50,
@@ -338,27 +365,121 @@ const WeatherCenter: React.FC = () => {
           'low': 15,
         };
         let baseRain = 30;
-        for (const key of Object.keys(psrMap)) {
-          if (psr.includes(key)) { baseRain = psrMap[key]; break; }
+        for (const key in psrMap) {
+          if (psr.includes(key)) {
+            baseRain = psrMap[key];
+            break;
+          }
         }
-        const maxRecent = Number(rainfall2h?.summary?.max_recent_hour_mm) || 0;
-        const boost = maxRecent >= 5 ? 15 : maxRecent >= 1 ? 5 : 0; // light adjustment from observations
+        
+        // Add recent rainfall boost
+        const maxRecent = rainfall2h?.summary?.max_recent_hour_mm || 0;
+        const boost = maxRecent >= 5 ? 15 : maxRecent >= 1 ? 5 : 0;
         const rainPct = Math.max(0, Math.min(100, baseRain + boost));
+        
+        console.log('🌧️ PSR:', psr, 'Base rain:', baseRain, 'Recent boost:', boost, 'Final rain %:', rainPct);
+        
+        // Generate 5 data points with 2-hour intervals
+        entries.push({ 
+          time: 'Now', 
+          temp: Math.round(tempBase), 
+          rain: Math.round(rainPct), 
+          icon: rainPct >= 60 ? 'sun-clouds-rain' : (rainPct >= 30 ? 'sun-clouds' : 'sun')
+        });
 
-        const now = new Date();
-        const fmt = (d: Date) => `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
-
-        const tempBase = toOneDecimal(weather.temperature) || 0;
-
-        const entries: HourlyForecastItem[] = [];
-        for (let i = 0; i <= 4; i++) { // 0, 30, 60, 90, 120 minutes
-          const dt = new Date(now.getTime() + i * 30 * 60 * 1000);
-          const temp = Math.max(0, toOneDecimal(tempBase - i * 0.5));
-          const rain = Math.max(0, Math.min(100, Math.round(rainPct - i * 3)));
-          const icon = rain >= 60 ? '🌧️' : (rain >= 30 ? '🌦️' : '⛅');
-          entries.push({ time: fmt(dt), temp, rain, icon });
+        // Next 8 hours with calculated values (2-hour intervals)
+        for (let i = 1; i <= 4; i++) { // 2, 4, 6, 8 hours
+          const dt = new Date(hkTime.getTime() + i * 2 * 60 * 60 * 1000);
+          const hour = dt.getHours();
+          
+          // More realistic temperature variation based on time of day
+          let tempVariation = 0;
+          if (hour >= 6 && hour < 12) {
+            tempVariation = i * 0.3; // Morning warming
+          } else if (hour >= 12 && hour < 18) {
+            tempVariation = Math.min(2, i * 0.4); // Afternoon peak
+          } else if (hour >= 18 && hour < 22) {
+            tempVariation = Math.max(-2, 2 - i * 0.5); // Evening cooling
+          } else {
+            tempVariation = Math.max(-3, -i * 0.3); // Night cooling
+          }
+          
+          // Rain probability decreases over time with some variation
+          const rainVariation = Math.floor(10 * (1 + 0.5 * (i % 3)));
+          const rain = Math.max(0, Math.min(100, rainPct - (i * 2) + rainVariation));
+          
+          // Weather conditions based on rain probability
+          let icon = 'sun';
+          if (rain >= 60) {
+            icon = 'sun-clouds-rain';
+          } else if (rain >= 40) {
+            icon = 'sun-clouds';
+          } else if (rain >= 20) {
+            icon = 'clouds';
+          }
+          
+          entries.push({ 
+            time: fmt(dt), 
+            temp: Math.round(tempBase + tempVariation), 
+            rain: Math.round(rain), 
+            icon 
+          });
+          
+          console.log(`⏰ Generated hour ${i}:`, { 
+            time: fmt(dt), 
+            temp: Math.round(tempBase + tempVariation), 
+            rain: Math.round(rain), 
+            icon,
+            hour,
+            tempVariation,
+            rainVariation
+          });
         }
+        
+        console.log('🌧️ Final hourly forecast entries:', entries);
+        console.log('🕐 Local time:', now.toLocaleTimeString());
+        console.log('🕐 Hong Kong time:', hkTime.toLocaleTimeString());
+        console.log('🕐 Generated times:', entries.map(e => e.time));
         setHourlyForecast(entries);
+
+        // Process weekly forecast data
+        if (forecast && forecast.length > 0) {
+          console.log('🔄 Processing weekly forecast data...');
+          const weeklyForecastData: WeeklyForecastItem[] = forecast.slice(0, 5).map((day: any, index: number) => {
+            const forecastDate = new Date(day.date);
+            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const dayName = index === 0 ? 'Today' : dayNames[forecastDate.getDay()];
+            
+            // Map weather condition to icon
+            const condition = (day.weather_condition || '').toLowerCase();
+            let icon = 'sun';
+            if (condition.includes('rain') || condition.includes('shower')) {
+              icon = 'sun-clouds-rain';
+            } else if (condition.includes('cloud') || condition.includes('overcast')) {
+              icon = 'clouds';
+            } else if (condition.includes('partly') || condition.includes('few')) {
+              icon = 'sun-clouds';
+            } else if (condition.includes('snow')) {
+              icon = 'clouds-snow';
+            } else if (condition.includes('storm') || condition.includes('thunder')) {
+              icon = 'lightning';
+            }
+            
+            const processedDay = {
+              day: dayName,
+              minTemp: Math.round(day.temperature_min || day.temperature_avg || 0),
+              maxTemp: Math.round(day.temperature_max || day.temperature_avg || 0),
+              icon: icon
+            };
+            
+            console.log(`📅 Processed day ${index}:`, processedDay);
+            return processedDay;
+          });
+          console.log('✅ Setting weekly forecast:', weeklyForecastData);
+          setWeeklyForecast(weeklyForecastData);
+        } else {
+          console.log('⚠️ No forecast data available, using defaults');
+        }
 
         setAlerts(
           (warnings && warnings.length > 0)? warnings.map((w: any) => ({
@@ -483,17 +604,25 @@ const WeatherCenter: React.FC = () => {
           <span className="condition-text">{currentWeather.condition}</span>
         </div>
         
-        {/* Additional Weather Details */}
-        <div className="weather-details-row">
+        {/* Additional Weather Details Card */}
+        <div className="weather-details-card">
           <div className="weather-detail-item">
-            <span className="detail-icon">💨</span>
-            <span className="detail-label">{t('weather.windSpeed')}</span>
-            <span className="detail-value">{currentWeather.windSpeed} km/h</span>
+            <div className="detail-icon-container">
+              <span className="detail-icon">💨</span>
+            </div>
+            <div className="detail-text-group">
+              <span className="detail-label">{t('weather.windSpeed')}</span>
+              <span className="detail-value">{currentWeather.windSpeed} km/h</span>
+            </div>
           </div>
           <div className="weather-detail-item">
-            <span className="detail-icon">☀️</span>
-            <span className="detail-label">{t('weather.uvIndex')}</span>
-            <span className="detail-value">{currentWeather.uvIndex}</span>
+            <div className="detail-icon-container">
+              <span className="detail-icon">☀️</span>
+            </div>
+            <div className="detail-text-group">
+              <span className="detail-label">{t('weather.uvIndex')}</span>
+              <span className="detail-value">{currentWeather.uvIndex}</span>
+            </div>
           </div>
         </div>
       </div>

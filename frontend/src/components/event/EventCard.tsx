@@ -175,7 +175,7 @@ const EventCard: React.FC<EventCardProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="p-2 text-gray-400 hover:text-pink-500 transition-colors"
-                title="Visit event website"
+                title={t('eventCard.visitEventWebsite')}
               >
                 <ExternalLink className="w-4 h-4" />
               </a>
@@ -232,7 +232,7 @@ const EventCard: React.FC<EventCardProps> = ({
         {/* Description */}
         {event.description && (
           <div className="text-sm text-gray-600">
-            <p className="font-medium text-gray-700 mb-1">Description:</p>
+            <p className="font-medium text-gray-700 mb-1">{t('eventCard.description')}</p>
             <p className="text-gray-600">{event.description}</p>
           </div>
         )}

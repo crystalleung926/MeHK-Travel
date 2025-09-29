@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 const HamburgerMenu: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
+  const { t } = useTranslation();
 
   const navItems = [
-    { path: '/discover', icon: '🎭', label: '探索' },
-    { path: '/ai-router', icon: '🗺️', label: 'AI 導航' },
-    { path: '/ai-planner', icon: '🤖', label: 'AI 行程' },
-    { path: '/weather', icon: '⛅', label: '天氣' }
+    { path: '/discover', icon: '🎭', labelKey: 'navigation.bottomNav.discover' },
+    { path: '/ai-router', icon: '🗺️', labelKey: 'navigation.bottomNav.aiRouter' },
+    { path: '/ai-planner', icon: '🤖', labelKey: 'navigation.bottomNav.aiPlanner' },
+    { path: '/weather', icon: '⛅', labelKey: 'navigation.bottomNav.weather' }
   ];
 
   const toggleMenu = () => {
@@ -52,7 +54,7 @@ const HamburgerMenu: React.FC = () => {
                   }`}
                 >
                   <span className="text-2xl">{item.icon}</span>
-                  <span className="font-medium">{item.label}</span>
+                  <span className="font-medium">{t(item.labelKey)}</span>
                   {isActive && (
                     <div className="ml-auto w-2 h-2 bg-pink-500 rounded-full"></div>
                   )}
